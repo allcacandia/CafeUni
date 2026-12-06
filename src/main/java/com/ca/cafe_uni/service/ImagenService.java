@@ -1,5 +1,6 @@
 package com.ca.cafe_uni.service;
 
+import com.luciad.imageio.webp.WebPWriteParam;
 import net.coobird.thumbnailator.Thumbnails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -7,6 +8,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -17,12 +24,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
+import java.util.Iterator;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Guarda las imágenes de productos.
+ * Guarda las imágenes de productos. Toda imagen subida se redimensiona (máx. 800x800) y se
+ * convierte a WebP con pérdida (calidad 0.8), sea cual sea su formato original.
  *
  * <ul>
  *   <li>Si {@code supabase.url} y {@code supabase.service-key} están configurados, sube la imagen a
@@ -40,13 +49,11 @@ public class ImagenService {
 
     private static final Logger logger = LoggerFactory.getLogger(ImagenService.class);
 
-    /** Extensión permitida → [formato de salida de Thumbnailator, Content-Type]. */
-    private static final Map<String, String[]> FORMATOS = Map.of(
-            "jpg", new String[]{"jpg", "image/jpeg"},
-            "jpeg", new String[]{"jpg", "image/jpeg"},
-            "png", new String[]{"png", "image/png"},
-            "gif", new String[]{"gif", "image/gif"}
-    );
+    /** Extensiones aceptadas al subir; la salida siempre es WebP. */
+    private static final Set<String> EXTENSIONES_PERMITIDAS = Set.of("jpg", "jpeg", "png", "gif", "webp");
+    private static final String CONTENT_TYPE_WEBP = "image/webp";
+    private static final float CALIDAD_WEBP = 0.8f;
+    private static final int LADO_MAXIMO = 800;
 
     private final Path directorioImagenes = Paths
             .get(System.getProperty("user.dir"), "src", "main", "resources", "static", "images")
@@ -76,7 +83,8 @@ public class ImagenService {
     }
 
     /**
-     * Valida, redimensiona (máx. 800x800) y guarda la imagen con un nombre generado por el servidor.
+     * Valida, redimensiona (máx. 800x800), convierte a WebP y guarda la imagen con un nombre
+     * generado por el servidor ({@code <uuid>.webp}).
      * Nunca usa el nombre enviado por el cliente para construir la ruta (evita path traversal).
      *
      * @return URL pública (Storage) o nombre del archivo (disco local), para guardar en {@code producto.imagen}
@@ -84,21 +92,41 @@ public class ImagenService {
      * @throws IOException si el archivo no es una imagen válida o no se puede guardar/subir
      */
     public String guardar(MultipartFile imagen) throws IOException {
-        String extension = extensionPermitida(imagen.getOriginalFilename());
-        String[] formato = FORMATOS.get(extension);
-        String nombreArchivo = UUID.randomUUID() + "." + formato[0];
+        validarExtension(imagen.getOriginalFilename());
+        String nombreArchivo = UUID.randomUUID() + ".webp";
 
-        ByteArrayOutputStream salida = new ByteArrayOutputStream();
-        Thumbnails.of(imagen.getInputStream())
-                .size(800, 800)
-                .outputQuality(0.8)
-                .outputFormat(formato[0])
-                .toOutputStream(salida);
-        byte[] bytes = salida.toByteArray();
+        BufferedImage redimensionada = Thumbnails.of(imagen.getInputStream())
+                .size(LADO_MAXIMO, LADO_MAXIMO)
+                .asBufferedImage();
+        byte[] bytes = convertirAWebp(redimensionada);
 
         return usaStorage()
-                ? subirAStorage(nombreArchivo, bytes, formato[1])
+                ? subirAStorage(nombreArchivo, bytes, CONTENT_TYPE_WEBP)
                 : guardarEnDisco(nombreArchivo, bytes);
+    }
+
+    /** Codifica la imagen como WebP con pérdida usando el writer de ImageIO que aporta webp-imageio. */
+    byte[] convertirAWebp(BufferedImage imagen) throws IOException {
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByMIMEType(CONTENT_TYPE_WEBP);
+        if (!writers.hasNext()) {
+            throw new IOException("No hay un codificador WebP disponible en ImageIO");
+        }
+        ImageWriter writer = writers.next();
+        try {
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            param.setCompressionType(param.getCompressionTypes()[WebPWriteParam.LOSSY_COMPRESSION]);
+            param.setCompressionQuality(CALIDAD_WEBP);
+
+            ByteArrayOutputStream salida = new ByteArrayOutputStream();
+            try (ImageOutputStream ios = ImageIO.createImageOutputStream(salida)) {
+                writer.setOutput(ios);
+                writer.write(null, new IIOImage(imagen, null, null), param);
+            }
+            return salida.toByteArray();
+        } finally {
+            writer.dispose();
+        }
     }
 
     private String subirAStorage(String nombreArchivo, byte[] bytes, String contentType) throws IOException {
@@ -142,16 +170,15 @@ public class ImagenService {
         return nombreArchivo;
     }
 
-    private String extensionPermitida(String nombreOriginal) {
+    private void validarExtension(String nombreOriginal) {
         if (nombreOriginal == null || !nombreOriginal.contains(".")) {
             throw new IllegalArgumentException("El archivo no tiene extensión");
         }
         String extension = nombreOriginal
                 .substring(nombreOriginal.lastIndexOf('.') + 1)
                 .toLowerCase(Locale.ROOT);
-        if (!FORMATOS.containsKey(extension)) {
+        if (!EXTENSIONES_PERMITIDAS.contains(extension)) {
             throw new IllegalArgumentException("Extensión de imagen no permitida: " + extension);
         }
-        return extension;
     }
 }
