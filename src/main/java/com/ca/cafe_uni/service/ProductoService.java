@@ -6,15 +6,10 @@ import com.ca.cafe_uni.repository.DetalleMenuRepository;
 import com.ca.cafe_uni.repository.ProductoRepository;
 import com.ca.cafe_uni.repository.ResenaRepository;
 import lombok.RequiredArgsConstructor;
-import net.coobird.thumbnailator.Thumbnails;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 @Service
@@ -24,6 +19,7 @@ public class ProductoService {
     private final ProductoRepository productoRepository;
     private final DetalleMenuRepository detalleMenuRepository;
     private final ResenaRepository resenaRepository;
+    private final ImagenService imagenService;
 
     public Producto obtenerPorId(Integer id) {
         return productoRepository.findById(id)
@@ -36,12 +32,7 @@ public class ProductoService {
         producto.setCategoria(datosNuevos.getCategoria());
 
         if (imagen != null && !imagen.isEmpty()) {
-            String nombreArchivo = imagen.getOriginalFilename();
-            String rutaBase = System.getProperty("user.dir");
-            Path ruta = Paths.get(rutaBase + "/src/main/resources/static/images/" + nombreArchivo);
-            Files.createDirectories(ruta.getParent());
-            Thumbnails.of(imagen.getInputStream()).size(800, 800).outputQuality(0.8).toFile(ruta.toFile());
-            producto.setImagen(nombreArchivo);
+            producto.setImagen(imagenService.guardar(imagen));
         }
 
         productoRepository.save(producto);
