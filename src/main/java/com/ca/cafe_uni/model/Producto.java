@@ -55,6 +55,17 @@ public class Producto {
         this.imagen = imagen;
     }
 
+    /**
+     * URL para mostrar la imagen en las plantillas. {@code imagen} puede ser una URL completa
+     * (imagen subida a Supabase Storage) o un nombre de archivo (imágenes incluidas en el repo,
+     * servidas desde {@code /images}). No es una columna: JPA usa acceso por campo.
+     */
+    public String getImagenUrl() {
+        if (imagen == null || imagen.isBlank()) return "";
+        if (imagen.startsWith("https://") || imagen.startsWith("http://")) return imagen;
+        return "/images/" + imagen;
+    }
+
     public CategoriaProducto getCategoria() {
         return categoria;
     }
