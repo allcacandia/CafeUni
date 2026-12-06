@@ -6,7 +6,6 @@ import com.ca.cafe_uni.service.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import net.coobird.thumbnailator.Thumbnails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -20,9 +19,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 
 @Controller
@@ -35,16 +31,18 @@ public class AdminController {
     private final MenuService menuService;
     private final ReporteService reporteService;
     private final ReporteExcelService reporteExcelService;
+    private final ImagenService imagenService;
     private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
 
 
-    public AdminController(LoginAttemptService loginAttemptService, HttpServletRequest request, ProductoService productoService, MenuService menuService, ReporteService reporteService, ReporteExcelService reporteExcelService) {
+    public AdminController(LoginAttemptService loginAttemptService, HttpServletRequest request, ProductoService productoService, MenuService menuService, ReporteService reporteService, ReporteExcelService reporteExcelService, ImagenService imagenService) {
         this.loginAttemptService = loginAttemptService;
         this.request = request;
         this.productoService = productoService;
         this.menuService = menuService;
         this.reporteService = reporteService;
         this.reporteExcelService = reporteExcelService;
+        this.imagenService = imagenService;
     }
 
     @GetMapping("/login")
@@ -90,18 +88,11 @@ public class AdminController {
             return "admin/producto";
         }
 
-        String nombreArchivo = imagen.getOriginalFilename();
-        String rutaBase = System.getProperty("user.dir");
-        Path ruta = Paths.get(rutaBase + "/src/main/resources/static/images/" + nombreArchivo);
-        Files.createDirectories(ruta.getParent());
-
+        String nombreArchivo;
         try {
-            Thumbnails.of(imagen.getInputStream())
-                    .size(800, 800)
-                    .outputQuality(0.8)
-                    .toFile(ruta.toFile());
+            nombreArchivo = imagenService.guardar(imagen);
         } catch (Exception e) {
-            logger.error("Error al procesar la imagen: {}", nombreArchivo, e);
+            logger.error("Error al procesar la imagen: {}", imagen.getOriginalFilename(), e);
             result.rejectValue("imagen", "error.imagen",
                     "El archivo de imagen no es válido. Asegúrate de que sea un JPG, PNG o GIF real.");
             model.addAttribute("productos", productoService.listarTodos());
