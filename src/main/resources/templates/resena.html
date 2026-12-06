@@ -230,7 +230,7 @@
         </div>
 
         <!-- Imagen del plato -->
-        <img th:src="@{/images/{img}(img=${resena.detalleMenu.producto.imagen})}"
+        <img th:src="@{${resena.detalleMenu.producto.imagenUrl}}"
              th:alt="${resena.detalleMenu.producto.nombre}"
              class="resena-imagen"/>
 

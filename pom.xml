@@ -102,6 +102,13 @@
 			<version>0.4.20</version>
 		</dependency>
 
+		<!-- Codificador WebP para ImageIO (incluye libwebp nativo para Linux, macOS y Windows) -->
+		<dependency>
+			<groupId>com.github.usefulness</groupId>
+			<artifactId>webp-imageio</artifactId>
+			<version>0.11.0</version>
+		</dependency>
+
 	</dependencies>
 
 	<build>
