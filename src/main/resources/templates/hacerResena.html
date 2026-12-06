@@ -128,7 +128,7 @@
 
     <div class="grupo">
         <img th:if="${detalle}"
-             th:src="@{/images/{img}(img=${detalle.producto.imagen})}"
+             th:src="@{${detalle.producto.imagenUrl}}"
              th:alt="${detalle.producto.nombre}"
              class="plato-img"/>
         <p th:if="${detalle}" th:text="${detalle.producto.nombre}"

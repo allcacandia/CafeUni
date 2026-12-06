@@ -94,7 +94,7 @@ public class AdminController {
         } catch (Exception e) {
             logger.error("Error al procesar la imagen: {}", imagen.getOriginalFilename(), e);
             result.rejectValue("imagen", "error.imagen",
-                    "El archivo de imagen no es válido. Asegúrate de que sea un JPG, PNG o GIF real.");
+                    "El archivo de imagen no es válido. Asegúrate de que sea un JPG, PNG, GIF o WebP real.");
             model.addAttribute("productos", productoService.listarTodos());
             model.addAttribute("categorias", Producto.CategoriaProducto.values());
             return "admin/producto";

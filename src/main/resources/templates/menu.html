@@ -210,7 +210,7 @@
         <p class="section-title">Menu Ejecutivo</p>
         <div th:each="detalle : ${detalles}">
             <div th:if="${detalle.tipoMenu != null and detalle.tipoMenu.nombre == 'ejecutivo'}" class="plato-card">
-                <img th:src="@{/images/{img}(img=${detalle.producto.imagen})}"
+                <img th:src="@{${detalle.producto.imagenUrl}}"
                      th:alt="${detalle.producto.nombre}"
                      class="plato-img"/>
                 <div class="plato-info">
@@ -224,7 +224,7 @@
         <p class="section-title">Menu Estudiantil</p>
         <div th:each="detalle : ${detalles}">
             <div th:if="${detalle.tipoMenu != null and detalle.tipoMenu.nombre == 'estudiantil'}" class="plato-card">
-                <img th:src="@{/images/{img}(img=${detalle.producto.imagen})}"
+                <img th:src="@{${detalle.producto.imagenUrl}}"
                      th:alt="${detalle.producto.nombre}"
                      class="plato-img"/>
                 <div class="plato-info">
@@ -238,7 +238,7 @@
         <p class="section-title">Entradas</p>
         <div th:each="detalle : ${detalles}">
             <div th:if="${detalle.producto.categoria.name() == 'entrada'}" class="plato-card">
-                <img th:src="@{/images/{img}(img=${detalle.producto.imagen})}"
+                <img th:src="@{${detalle.producto.imagenUrl}}"
                      th:alt="${detalle.producto.nombre}"
                      class="plato-img"/>
                 <div class="plato-info">
@@ -252,7 +252,7 @@
         <p class="section-title">Postres</p>
         <div th:each="detalle : ${detalles}">
             <div th:if="${detalle.producto.categoria.name() == 'postre'}" class="plato-card">
-                <img th:src="@{/images/{img}(img=${detalle.producto.imagen})}"
+                <img th:src="@{${detalle.producto.imagenUrl}}"
                      th:alt="${detalle.producto.nombre}"
                      class="plato-img"/>
                 <div class="plato-info">
