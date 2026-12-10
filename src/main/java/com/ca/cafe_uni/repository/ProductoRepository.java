@@ -14,10 +14,13 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
 
     List<Producto> findByCategoriaInAndPrecioIsNotNullOrderByNombreAsc(Collection<Producto.CategoriaProducto> categorias);
 
-    Optional<Producto> findFirstByDestacadoTrueAndCategoriaInAndPrecioIsNotNullOrderByIdProductoDesc(
-            Collection<Producto.CategoriaProducto> categorias);
-
     List<Producto> findByDestacadoTrue();
+
+    // Consultas declaradas en vez de findById/findAllById: estas no abren transacción y
+    // se ahorran el viaje extra del COMMIT (la base está lejos del servidor).
+    Optional<Producto> findByIdProducto(Integer idProducto);
+
+    List<Producto> findByIdProductoIn(Collection<Integer> ids);
 
     List<Producto> findAllByOrderByCategoriaAscNombreAsc();
 }

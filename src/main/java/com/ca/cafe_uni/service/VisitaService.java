@@ -5,35 +5,47 @@ import com.ca.cafe_uni.repository.VisitaRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.Executor;
 
 @Service
 public class VisitaService {
 
     private final VisitaRepository visitaRepository;
+    private final Executor executor;
     private static final Logger logger = LoggerFactory.getLogger(VisitaService.class);
 
-
-    public VisitaService(VisitaRepository visitaRepository) {
+    /**
+     * @param executor hilo donde se guarda la visita. Guardarla es un INSERT con su propia transacción
+     *                 (varios viajes a la base): hacerlo aparte evita que la página espere por él.
+     */
+    public VisitaService(VisitaRepository visitaRepository,
+                         @Qualifier("applicationTaskExecutor") Executor executor) {
         this.visitaRepository = visitaRepository;
+        this.executor = executor;
     }
 
     public void registrar(HttpServletRequest request) {
+        // Los datos se leen aquí: el request no se puede usar desde otro hilo
         String ip = obtenerIp(request);
-        String userAgentCrudo = request.getHeader("User-Agent");
-        String dispositivo = resolverDispositivo(userAgentCrudo);
-
-        logger.info("User-Agent crudo: {}", userAgentCrudo);
-        logger.info("Nueva visita registrada - IP: {}, Dispositivo: {}", ip, dispositivo);
+        String dispositivo = resolverDispositivo(request.getHeader("User-Agent"));
 
         Visita visita = new Visita();
         visita.setIpUsuario(ip);
         visita.setDispositivo(dispositivo);
         visita.setFechaHora(LocalDateTime.now());
 
-        visitaRepository.save(visita);
+        executor.execute(() -> {
+            try {
+                visitaRepository.save(visita);
+                logger.debug("Visita registrada - IP: {}, Dispositivo: {}", ip, dispositivo);
+            } catch (RuntimeException e) {
+                logger.warn("No se pudo registrar la visita: {}", e.getMessage());
+            }
+        });
     }
 
     public long contarVisitas() {
