@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -70,6 +71,7 @@ class PedidoServiceTest {
     @Test
     void resolver_calculaPrecioConRecargoDesdeLaBase() {
         when(productoService.obtenerVendible(1)).thenReturn(Optional.of(latte));
+        when(productoService.obtenerVendibles(any())).thenReturn(Map.of(1, latte));
         pedidoService.agregarProducto(carrito, 1, true, "Entera", 2);
 
         PedidoService.Resumen resumen = pedidoService.resolver(carrito);
@@ -81,7 +83,8 @@ class PedidoServiceTest {
 
     @Test
     void resolver_quitaLineasQueYaNoSeVenden() {
-        when(productoService.obtenerVendible(1)).thenReturn(Optional.of(latte), Optional.empty());
+        when(productoService.obtenerVendible(1)).thenReturn(Optional.of(latte));
+        when(productoService.obtenerVendibles(any())).thenReturn(Map.of());   // ya no se vende
         pedidoService.agregarProducto(carrito, 1, false, null, 1);
 
         PedidoService.Resumen resumen = pedidoService.resolver(carrito);
@@ -101,7 +104,8 @@ class PedidoServiceTest {
     @Test
     void confirmar_creaPedidoConCodigoYVaciaElCarrito() {
         when(productoService.obtenerVendible(1)).thenReturn(Optional.of(latte));
-        when(productoService.obtenerPorId(1)).thenReturn(latte);
+        when(productoService.obtenerVendibles(any())).thenReturn(Map.of(1, latte));
+        when(productoService.referencia(1)).thenReturn(latte);
         when(pedidoRepository.save(any())).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             p.setIdPedido(1024);
@@ -117,6 +121,28 @@ class PedidoServiceTest {
         assertEquals("12 oz · Leche avena", pedido.getItems().get(0).getDetalle());
         assertEquals(36, pedido.getToken().length());
         assertTrue(carrito.isVacio());
+    }
+
+    @Test
+    void resolver_variasLineasConsultaLosProductosUnaSolaVez() {
+        Producto croissant = new Producto();
+        croissant.setIdProducto(2);
+        croissant.setNombre("Croissant");
+        croissant.setCategoria(Producto.CategoriaProducto.panaderia);
+        croissant.setPrecio(new BigDecimal("6.50"));
+        when(productoService.obtenerVendible(1)).thenReturn(Optional.of(latte));
+        when(productoService.obtenerVendible(2)).thenReturn(Optional.of(croissant));
+        when(productoService.obtenerVendibles(any())).thenReturn(Map.of(1, latte, 2, croissant));
+        pedidoService.agregarProducto(carrito, 1, false, "Entera", 1);
+        pedidoService.agregarProducto(carrito, 1, true, "Avena", 1);
+        pedidoService.agregarProducto(carrito, 2, false, null, 3);
+
+        PedidoService.Resumen resumen = pedidoService.resolver(carrito);
+
+        assertEquals(3, resumen.lineas().size());
+        assertEquals(new BigDecimal("40.00"), resumen.total());   // 9 + (9 + 2.50) + 3 × 6.50
+        verify(productoService, times(1)).obtenerVendibles(any());
+        verify(menuService, never()).platosDeHoy();               // sin líneas de menú, no se consulta el menú
     }
 
     @Test
