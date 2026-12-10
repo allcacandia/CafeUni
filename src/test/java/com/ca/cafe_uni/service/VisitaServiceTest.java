@@ -3,9 +3,12 @@ package com.ca.cafe_uni.service;
 import com.ca.cafe_uni.model.Visita;
 import com.ca.cafe_uni.repository.VisitaRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -22,8 +25,34 @@ class VisitaServiceTest {
     @Mock
     private HttpServletRequest request;
 
-    @InjectMocks
     private VisitaService visitaService;
+
+    @BeforeEach
+    void setUp() {
+        // Executor síncrono: en el test la visita se guarda en el mismo hilo
+        visitaService = new VisitaService(visitaRepository, Runnable::run);
+    }
+
+    @Test
+    void registrar_noBloqueaLaPagina_guardaEnElExecutor() {
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+        List<Runnable> pendientes = new ArrayList<>();
+        VisitaService asincrono = new VisitaService(visitaRepository, pendientes::add);
+
+        asincrono.registrar(request);
+
+        verify(visitaRepository, never()).save(any());   // la página ya respondió
+        pendientes.forEach(Runnable::run);
+        verify(visitaRepository, times(1)).save(any(Visita.class));
+    }
+
+    @Test
+    void registrar_siFallaLaBase_noPropagaElError() {
+        when(request.getRemoteAddr()).thenReturn("10.0.0.2");
+        when(visitaRepository.save(any())).thenThrow(new RuntimeException("sin conexión"));
+
+        assertDoesNotThrow(() -> visitaService.registrar(request));
+    }
 
     @Test
     void registrar_desdeEscritorio_debeGuardarVisita() {

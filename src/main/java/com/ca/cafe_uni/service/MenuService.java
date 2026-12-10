@@ -38,10 +38,8 @@ public class MenuService {
         LocalDateTime fin = hoy.atTime(23, 59, 59);
         Optional<MenuDiario> resultado = menuDiarioRepository.findFirstByFechaBetween(inicio, fin);
 
-        if (resultado.isPresent()) {
-            logger.info("Menú del día encontrado: id={}", resultado.get().getIdMenu());
-        } else {
-            logger.warn("No se encontró menú para el día de hoy: {}", hoy);
+        if (resultado.isEmpty()) {
+            logger.debug("No hay menú publicado para hoy: {}", hoy);
         }
         return resultado;
     }
@@ -64,7 +62,6 @@ public class MenuService {
 
     public List<DetalleMenu> obtenerDetallesDisponibles(Integer idMenu) {
         List<DetalleMenu> detalles = detalleMenuRepository.findByMenuDiario_IdMenuAndDisponibleTrue(idMenu);
-        logger.info("Detalles disponibles para idMenu={}: {} platos", idMenu, detalles.size());
         return detalles;
     }
 
@@ -150,23 +147,31 @@ public class MenuService {
         logger.info("Precio de {} actualizado a {}", tipo.getNombre(), precio);
     }
 
-    /** Platos de fondo de hoy (los que llevan tipo de menú), ejecutivo primero. */
-    public List<DetalleMenu> platosDeHoy() {
-        return obtenerMenuHoy()
-                .map(menu -> obtenerDetallesDisponibles(menu.getIdMenu()).stream()
-                        .filter(d -> d.getTipoMenu() != null)
-                        .sorted(java.util.Comparator.comparing(d -> d.getTipoMenu().getIdTipoMenu()))
-                        .toList())
-                .orElse(List.of());
+    /** Menú de hoy separado en platos de fondo (con tipo, ejecutivo primero) y acompañamientos. */
+    public record MenuDeHoy(List<DetalleMenu> platos, List<DetalleMenu> acompanamientos) {
+        static final MenuDeHoy VACIO = new MenuDeHoy(List.of(), List.of());
     }
 
-    /** Entradas y postres de hoy (detalles sin tipo de menú), que acompañan a cualquier plato. */
-    public List<DetalleMenu> acompanamientosDeHoy() {
+    /** Lee el menú de hoy con dos consultas (solo lectura, sin transacción para no pagar el COMMIT). */
+    public MenuDeHoy menuDeHoy() {
         return obtenerMenuHoy()
-                .map(menu -> obtenerDetallesDisponibles(menu.getIdMenu()).stream()
-                        .filter(d -> d.getTipoMenu() == null)
-                        .toList())
-                .orElse(List.of());
+                .map(menu -> {
+                    List<DetalleMenu> detalles = obtenerDetallesDisponibles(menu.getIdMenu());
+                    List<DetalleMenu> platos = detalles.stream()
+                            .filter(d -> d.getTipoMenu() != null)
+                            .sorted(java.util.Comparator.comparing(d -> d.getTipoMenu().getIdTipoMenu()))
+                            .toList();
+                    List<DetalleMenu> acompanamientos = detalles.stream()
+                            .filter(d -> d.getTipoMenu() == null)
+                            .toList();
+                    return new MenuDeHoy(platos, acompanamientos);
+                })
+                .orElse(MenuDeHoy.VACIO);
+    }
+
+    /** Platos de fondo de hoy (los que llevan tipo de menú), ejecutivo primero. */
+    public List<DetalleMenu> platosDeHoy() {
+        return menuDeHoy().platos();
     }
 
     /** Detalle pedible: es de hoy, está disponible, tiene tipo de menú y ese tipo tiene precio. */

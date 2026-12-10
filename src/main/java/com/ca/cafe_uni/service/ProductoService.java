@@ -35,9 +35,40 @@ public class ProductoService {
                 .orElseThrow(() -> new IllegalArgumentException("Producto no encontrado"));
     }
 
+    /**
+     * Datos de la portada: combo del día y favoritos, con dos consultas.
+     * Sin transacción a propósito: son solo lecturas y así no se paga el viaje del COMMIT.
+     */
+    public record Portada(Producto combo, List<Producto> favoritos) {}
+
+    public Portada portada(int cantidadFavoritos) {
+        // La carta ya trae el combo: se busca ahí en vez de hacer otra consulta
+        List<Producto> carta = listarCarta(null, null);
+        Producto combo = carta.stream()
+                .filter(Producto::isDestacado)
+                .max(Comparator.comparing(Producto::getIdProducto))
+                .orElse(null);
+        return new Portada(combo, favoritos(carta, cantidadFavoritos, combo == null ? null : combo.getIdProducto()));
+    }
+
+    /** Varios productos vendibles en una consulta, por id. */
+    public Map<Integer, Producto> obtenerVendibles(Collection<Integer> ids) {
+        if (ids.isEmpty()) return Map.of();
+        Map<Integer, Producto> resultado = new HashMap<>();
+        for (Producto p : productoRepository.findByIdProductoIn(ids)) {
+            if (p.isVendible()) resultado.put(p.getIdProducto(), p);
+        }
+        return resultado;
+    }
+
+    /** Referencia para asociar un producto a un pedido sin consultarlo de nuevo. */
+    public Producto referencia(Integer id) {
+        return productoRepository.getReferenceById(id);
+    }
+
     /** Producto que se puede pedir suelto desde la carta (categoría de carta y con precio). */
     public Optional<Producto> obtenerVendible(Integer id) {
-        return productoRepository.findById(id).filter(Producto::isVendible);
+        return productoRepository.findByIdProducto(id).filter(Producto::isVendible);
     }
 
     @Transactional
@@ -108,23 +139,21 @@ public class ProductoService {
                 .toList();
     }
 
-    /** Combo del día: el producto de la carta marcado como destacado. */
-    public Optional<Producto> comboDelDia() {
-        return productoRepository.findFirstByDestacadoTrueAndCategoriaInAndPrecioIsNotNullOrderByIdProductoDesc(
-                CategoriaProducto.CARTA);
-    }
-
     /**
      * "Los favoritos": los productos de la carta más pedidos en los últimos 30 días.
      * Si aún hay pocos pedidos, se completa con el resto de la carta.
      */
     public List<Producto> favoritos(int cantidad, Integer excluirId) {
+        return favoritos(listarCarta(null, null), cantidad, excluirId);
+    }
+
+    private List<Producto> favoritos(List<Producto> cartaCompleta, int cantidad, Integer excluirId) {
         LocalDateTime desde = LocalDateTime.now(ZONA_PERU).minusDays(30);
         List<Integer> ids = pedidoItemRepository.idsMasPedidos(CategoriaProducto.CARTA, desde,
                 Pedido.EstadoPedido.CANCELADO, PageRequest.of(0, cantidad + 1));
 
         Map<Integer, Producto> carta = new LinkedHashMap<>();
-        for (Producto p : listarCarta(null, null)) carta.put(p.getIdProducto(), p);
+        for (Producto p : cartaCompleta) carta.put(p.getIdProducto(), p);
 
         List<Producto> resultado = new ArrayList<>();
         for (Integer id : ids) {

@@ -62,12 +62,21 @@ public class PedidoService {
      * (borrado, sin precio, menú retirado) se quitan del carrito.
      */
     public Resumen resolver(Carrito carrito) {
+        List<Carrito.Linea> lineas = carrito.getLineas();
+
+        // Una consulta de productos y dos del menú como máximo, sin importar cuántas líneas haya
+        Map<Integer, Producto> productos = productoService.obtenerVendibles(lineas.stream()
+                .filter(l -> l.tipo() == Carrito.Tipo.PRODUCTO).map(Carrito.Linea::refId).distinct().toList());
+        Map<Integer, DetalleMenu> platos = lineas.stream().anyMatch(l -> l.tipo() == Carrito.Tipo.MENU)
+                ? platosPedibles()
+                : Map.of();
+
         List<LineaVista> vistas = new ArrayList<>();
         boolean cambios = false;
-        for (Carrito.Linea linea : carrito.getLineas()) {
+        for (Carrito.Linea linea : lineas) {
             Optional<LineaVista> vista = linea.tipo() == Carrito.Tipo.PRODUCTO
-                    ? resolverProducto(linea)
-                    : resolverMenu(linea);
+                    ? Optional.ofNullable(productos.get(linea.refId())).map(p -> vistaProducto(linea, p))
+                    : Optional.ofNullable(platos.get(linea.refId())).map(d -> vistaMenu(linea, d));
             if (vista.isPresent()) {
                 vistas.add(vista.get());
             } else {
@@ -79,27 +88,33 @@ public class PedidoService {
         return new Resumen(vistas, total, cambios);
     }
 
-    private Optional<LineaVista> resolverProducto(Carrito.Linea l) {
-        return productoService.obtenerVendible(l.refId()).map(p -> {
-            boolean grande = l.grande() && p.isConTamanos();
-            BigDecimal precio = grande ? p.getPrecio().add(p.getRecargoGrande()) : p.getPrecio();
-            List<String> opciones = new ArrayList<>();
-            if (p.isConTamanos()) opciones.add(grande ? "16 oz" : "12 oz");
-            if (p.isConLeche() && l.leche() != null) opciones.add("Leche " + l.leche().toLowerCase(Locale.ROOT));
-            if (opciones.isEmpty() && p.getDescripcion() != null) opciones.add(p.getDescripcion());
-            String detalle = opciones.isEmpty()
-                    ? l.cantidad() + (l.cantidad() == 1 ? " unidad" : " unidades")
-                    : l.cantidad() + " × " + String.join(" · ", opciones);
-            return new LineaVista(l.id(), p.getIdProducto(), p.getNombre(), detalle, p.getImagenUrl(),
-                    l.cantidad(), precio);
-        });
+    /** Platos de hoy que se pueden pedir (su tipo de menú tiene precio), por id de detalle. */
+    private Map<Integer, DetalleMenu> platosPedibles() {
+        Map<Integer, DetalleMenu> mapa = new HashMap<>();
+        for (DetalleMenu d : menuService.platosDeHoy()) {
+            if (d.getTipoMenu().getPrecio() != null) mapa.put(d.getIdDetalle(), d);
+        }
+        return mapa;
     }
 
-    private Optional<LineaVista> resolverMenu(Carrito.Linea l) {
-        return menuService.platoPedibleDeHoy(l.refId()).map(d -> new LineaVista(l.id(),
-                d.getProducto().getIdProducto(), d.getProducto().getNombre(),
+    private LineaVista vistaProducto(Carrito.Linea l, Producto p) {
+        boolean grande = l.grande() && p.isConTamanos();
+        BigDecimal precio = grande ? p.getPrecio().add(p.getRecargoGrande()) : p.getPrecio();
+        List<String> opciones = new ArrayList<>();
+        if (p.isConTamanos()) opciones.add(grande ? "16 oz" : "12 oz");
+        if (p.isConLeche() && l.leche() != null) opciones.add("Leche " + l.leche().toLowerCase(Locale.ROOT));
+        if (opciones.isEmpty() && p.getDescripcion() != null) opciones.add(p.getDescripcion());
+        String detalle = opciones.isEmpty()
+                ? l.cantidad() + (l.cantidad() == 1 ? " unidad" : " unidades")
+                : l.cantidad() + " × " + String.join(" · ", opciones);
+        return new LineaVista(l.id(), p.getIdProducto(), p.getNombre(), detalle, p.getImagenUrl(),
+                l.cantidad(), precio);
+    }
+
+    private LineaVista vistaMenu(Carrito.Linea l, DetalleMenu d) {
+        return new LineaVista(l.id(), d.getProducto().getIdProducto(), d.getProducto().getNombre(),
                 l.cantidad() + " × " + d.getTipoMenu().getEtiqueta(), d.getProducto().getImagenUrl(),
-                l.cantidad(), d.getTipoMenu().getPrecio()));
+                l.cantidad(), d.getTipoMenu().getPrecio());
     }
 
     /** Agrega un producto de la carta. Devuelve false si no se vende o el carrito está lleno. */
@@ -133,7 +148,7 @@ public class PedidoService {
         pedido.setTotal(resumen.total());
         for (LineaVista l : resumen.lineas()) {
             PedidoItem item = new PedidoItem();
-            item.setProducto(l.idProducto() == null ? null : productoService.obtenerPorId(l.idProducto()));
+            item.setProducto(l.idProducto() == null ? null : productoService.referencia(l.idProducto()));
             item.setNombre(l.nombre());
             item.setDetalle(quitarCantidad(l.detalle()));
             item.setImagenUrl(l.imagenUrl().isBlank() ? null : l.imagenUrl());

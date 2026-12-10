@@ -25,8 +25,9 @@ public class MenuController {
     @GetMapping("/menu")
     public String menu(Model model, HttpServletRequest request) {
         visitaService.registrar(request);
-        model.addAttribute("platos", menuService.platosDeHoy());
-        List<String> acompanamientos = menuService.acompanamientosDeHoy().stream()
+        MenuService.MenuDeHoy menu = menuService.menuDeHoy();
+        model.addAttribute("platos", menu.platos());
+        List<String> acompanamientos = menu.acompanamientos().stream()
                 .map(d -> d.getProducto().getNombre().toLowerCase(Locale.ROOT))
                 .distinct().toList();
         model.addAttribute("acompanamientos", acompanamientos.isEmpty() ? null
