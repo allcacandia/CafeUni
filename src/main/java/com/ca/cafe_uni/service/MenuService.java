@@ -22,16 +22,14 @@ public class MenuService {
     private final DetalleMenuRepository detalleMenuRepository;
     private final TipoMenuRepository tipoMenuRepository;
     private final ProductoRepository productoRepository;
-    private final ResenaRepository resenaRepository;
     private static final Logger logger = LoggerFactory.getLogger(MenuService.class);
     private static final ZoneId ZONA_PERU = ZoneId.of("America/Lima");
 
-    public MenuService(MenuDiarioRepository menuDiarioRepository, DetalleMenuRepository detalleMenuRepository, TipoMenuRepository tipoMenuRepository, ProductoRepository productoRepository, ResenaRepository resenaRepository) {
+    public MenuService(MenuDiarioRepository menuDiarioRepository, DetalleMenuRepository detalleMenuRepository, TipoMenuRepository tipoMenuRepository, ProductoRepository productoRepository) {
         this.menuDiarioRepository = menuDiarioRepository;
         this.detalleMenuRepository = detalleMenuRepository;
         this.tipoMenuRepository = tipoMenuRepository;
         this.productoRepository = productoRepository;
-        this.resenaRepository = resenaRepository;
     }
 
     public Optional<MenuDiario> obtenerMenuHoy() {
@@ -120,9 +118,6 @@ public class MenuService {
         if (menu == null) return;
 
         List<DetalleMenu> detalles = detalleMenuRepository.findByMenuDiario_IdMenu(menu.getIdMenu());
-        for (DetalleMenu detalle : detalles) {
-            resenaRepository.deleteAll(resenaRepository.findByDetalleMenu_IdDetalle(detalle.getIdDetalle()));
-        }
         detalleMenuRepository.deleteAll(detalles);
         menuDiarioRepository.delete(menu);
 
@@ -139,4 +134,45 @@ public class MenuService {
         logger.info("Detalle {} actualizado a producto {}", idDetalle, producto.getNombre());
     }
 
+    /** Tipos de menú (ejecutivo, estudiantil) con su precio, para el panel. */
+    public List<TipoMenu> listarTiposMenu() {
+        return tipoMenuRepository.findAll(org.springframework.data.domain.Sort.by("idTipoMenu"));
+    }
+
+    public void actualizarPrecioTipo(Integer idTipoMenu, java.math.BigDecimal precio) {
+        if (precio != null && precio.signum() < 0) {
+            throw new IllegalArgumentException("El precio no puede ser negativo");
+        }
+        TipoMenu tipo = tipoMenuRepository.findById(idTipoMenu)
+                .orElseThrow(() -> new IllegalArgumentException("Tipo de menú no encontrado"));
+        tipo.setPrecio(precio);
+        tipoMenuRepository.save(tipo);
+        logger.info("Precio de {} actualizado a {}", tipo.getNombre(), precio);
+    }
+
+    /** Platos de fondo de hoy (los que llevan tipo de menú), ejecutivo primero. */
+    public List<DetalleMenu> platosDeHoy() {
+        return obtenerMenuHoy()
+                .map(menu -> obtenerDetallesDisponibles(menu.getIdMenu()).stream()
+                        .filter(d -> d.getTipoMenu() != null)
+                        .sorted(java.util.Comparator.comparing(d -> d.getTipoMenu().getIdTipoMenu()))
+                        .toList())
+                .orElse(List.of());
+    }
+
+    /** Entradas y postres de hoy (detalles sin tipo de menú), que acompañan a cualquier plato. */
+    public List<DetalleMenu> acompanamientosDeHoy() {
+        return obtenerMenuHoy()
+                .map(menu -> obtenerDetallesDisponibles(menu.getIdMenu()).stream()
+                        .filter(d -> d.getTipoMenu() == null)
+                        .toList())
+                .orElse(List.of());
+    }
+
+    /** Detalle pedible: es de hoy, está disponible, tiene tipo de menú y ese tipo tiene precio. */
+    public java.util.Optional<DetalleMenu> platoPedibleDeHoy(Integer idDetalle) {
+        return platosDeHoy().stream()
+                .filter(d -> d.getIdDetalle().equals(idDetalle) && d.getTipoMenu().getPrecio() != null)
+                .findFirst();
+    }
 }

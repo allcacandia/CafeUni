@@ -84,6 +84,19 @@ public class SecurityConfig {
     }
 
     /**
+     * Resto del sitio (pantallas públicas): sin login, pero con protección CSRF para que otra web
+     * no pueda agregar productos al carrito ni confirmar pedidos en nombre del visitante.
+     */
+    @Bean
+    @Order(3)
+    public SecurityFilterChain publicoFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/**")
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        return http.build();
+    }
+
+    /**
      * Rechaza el envío de credenciales mientras la IP está bloqueada.
      * Sin este filtro el bloqueo solo se mostraba en la pantalla de login,
      * pero el POST a login-process seguía aceptando intentos.
