@@ -223,6 +223,10 @@
             flex-shrink: 0;
         }
 
+        .btn-pedidos { background: linear-gradient(180deg, #286246 0%, #3d8a63 100%); color: #fff; }
+        .btn-pedidos .btn-icon { color: #fff; font-size: 1.3rem; font-weight: 800; }
+        .resumen-pedidos { display: flex; flex-direction: row; justify-content: space-around; text-align: center; text-decoration: none; color: inherit; }
+        .resumen-numero { font-size: 1.8rem; font-weight: 800; color: #111; }
     </style>
 </head>
 <body>
@@ -263,6 +267,11 @@
         </span>
         </a>
 
+        <a th:href="@{/gestion-interna/pedidos}" class="btn-menu btn-pedidos">
+            <span>Pedidos</span>
+            <span class="btn-icon" th:text="${pedidosPendientes}">0</span>
+        </a>
+
         <a th:href="@{/gestion-interna/publicarMenu}" class="btn-menu">
             <span>Publicar Menú</span>
 
@@ -285,30 +294,39 @@
         📊 Generar Reporte Excel
     </a>
 
-    <!-- Reporte: Mejor calificado -->
+    <!-- Resumen de pedidos -->
+    <a th:href="@{/gestion-interna/pedidos}" class="reporte-card resumen-pedidos">
+        <div>
+            <p class="reporte-titulo">Pedidos de hoy</p>
+            <p class="resumen-numero" th:text="${pedidosHoy}">0</p>
+        </div>
+        <div>
+            <p class="reporte-titulo">Por atender</p>
+            <p class="resumen-numero" th:text="${pedidosPendientes}">0</p>
+        </div>
+    </a>
+
+    <!-- Reporte: Más pedidos -->
     <div class="reporte-card">
         <div class="reporte-header">
-            <p class="reporte-titulo" id="tituloCalificacion">Mejor calificado hoy</p>
-            <select id="selectorCalificacion" class="selector-reporte" onchange="cambiarVistaCalificacion()">
+            <p class="reporte-titulo" id="tituloPedidos">Más pedidos hoy</p>
+            <select id="selectorPedidos" class="selector-reporte" onchange="cambiarVistaPedidos()">
                 <option value="hoy">Hoy</option>
-                <option value="semana">Esta semana</option>
+                <option value="semana">Últimos 7 días</option>
             </select>
         </div>
 
-        <div th:if="${#maps.isEmpty(mejoresCalificados)}" class="sin-datos" id="sinDatosHoy">
-            Aún no hay reseñas hoy.
+        <div th:if="${#maps.isEmpty(masPedidosHoy)}" class="sin-datos" id="sinDatosHoy">
+            Aún no hay pedidos hoy.
         </div>
-        <canvas id="chartCalificaciones" th:unless="${#maps.isEmpty(mejoresCalificados)}"></canvas>
+        <canvas id="chartPedidosHoy" th:unless="${#maps.isEmpty(masPedidosHoy)}"></canvas>
 
-        <div th:if="${#maps.isEmpty(mejoresCalificadosSemana)}" class="sin-datos" id="sinDatosSemana" style="display:none;">
-            Aún no hay reseñas esta semana.
+        <div th:if="${#maps.isEmpty(masPedidosSemana)}" class="sin-datos" id="sinDatosSemana" style="display:none;">
+            Aún no hay pedidos en los últimos 7 días.
         </div>
-        <ul id="listaSemana" class="lista-semana" style="display:none;">
-            <li th:each="entry : ${mejoresCalificadosSemana}">
-                <span class="dia-nombre" th:text="${entry.key}"></span>
-                <span class="dia-plato" th:text="${entry.value}"></span>
-            </li>
-        </ul>
+        <div id="bloqueSemana" style="display:none;">
+            <canvas id="chartPedidosSemana" th:unless="${#maps.isEmpty(masPedidosSemana)}"></canvas>
+        </div>
     </div>
 
     <!-- Reporte: Visitas de la semana -->
@@ -369,29 +387,34 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script th:inline="javascript">
     /*<![CDATA[*/
-    const calificaciones = /*[[${mejoresCalificados}]]*/ {};
+    const pedidosHoy = /*[[${masPedidosHoy}]]*/ {};
+    const pedidosSemana = /*[[${masPedidosSemana}]]*/ {};
     const visitas = /*[[${visitasSemana}]]*/ {};
     const dispositivos = /*[[${visitasPorDispositivo}]]*/ {};
     /*]]>*/
 
-    if (Object.keys(calificaciones).length > 0) {
-        new Chart(document.getElementById('chartCalificaciones'), {
+    function graficoPedidos(id, datos) {
+        if (Object.keys(datos).length === 0) return;
+        new Chart(document.getElementById(id), {
             type: 'bar',
             data: {
-                labels: Object.keys(calificaciones),
+                labels: Object.keys(datos),
                 datasets: [{
-                    label: 'Calificación promedio',
-                    data: Object.values(calificaciones),
-                    backgroundColor: '#8bc34a',
+                    label: 'Unidades pedidas',
+                    data: Object.values(datos),
+                    backgroundColor: '#286246',
                     borderRadius: 8
                 }]
             },
             options: {
-                scales: { y: { beginAtZero: true, max: 5 } },
+                indexAxis: 'y',
+                scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
                 plugins: { legend: { display: false } }
             }
         });
     }
+    graficoPedidos('chartPedidosHoy', pedidosHoy);
+    graficoPedidos('chartPedidosSemana', pedidosSemana);
 
     if (Object.keys(visitas).length > 0) {
         new Chart(document.getElementById('chartVisitas'), {
@@ -430,28 +453,15 @@
         });
     }
 
-    // Toggle entre "hoy" y "semana"
-    function cambiarVistaCalificacion() {
-        const valor = document.getElementById('selectorCalificacion').value;
-        const titulo = document.getElementById('tituloCalificacion');
-        const chartHoy = document.getElementById('chartCalificaciones');
-        const sinDatosHoy = document.getElementById('sinDatosHoy');
-        const listaSemana = document.getElementById('listaSemana');
-        const sinDatosSemana = document.getElementById('sinDatosSemana');
-
-        if (valor === 'hoy') {
-            titulo.textContent = 'Mejor calificado hoy';
-            if (chartHoy) chartHoy.style.display = 'block';
-            if (sinDatosHoy) sinDatosHoy.style.display = 'block';
-            listaSemana.style.display = 'none';
-            if (sinDatosSemana) sinDatosSemana.style.display = 'none';
-        } else {
-            titulo.textContent = 'Mejores calificados de esta semana';
-            if (chartHoy) chartHoy.style.display = 'none';
-            if (sinDatosHoy) sinDatosHoy.style.display = 'none';
-            listaSemana.style.display = 'flex';
-            if (sinDatosSemana) sinDatosSemana.style.display = 'block';
-        }
+    // Alterna entre "hoy" y "últimos 7 días"
+    function cambiarVistaPedidos() {
+        const semana = document.getElementById('selectorPedidos').value === 'semana';
+        document.getElementById('tituloPedidos').textContent = semana ? 'Más pedidos (7 días)' : 'Más pedidos hoy';
+        const mostrar = (id, visible) => { const el = document.getElementById(id); if (el) el.style.display = visible ? 'block' : 'none'; };
+        mostrar('chartPedidosHoy', !semana);
+        mostrar('sinDatosHoy', !semana);
+        mostrar('bloqueSemana', semana);
+        mostrar('sinDatosSemana', semana);
     }
 </script>
 

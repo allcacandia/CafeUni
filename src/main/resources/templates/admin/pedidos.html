@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta http-equiv="refresh" content="30">
+    <title>Pedidos – Admin</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #f0f0f0;
+            font-family: 'Montserrat', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+        .phone-frame {
+            width: 100%;
+            max-width: 720px;
+            min-height: 100vh;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem 3rem;
+            gap: 1.2rem;
+        }
+        .header p { font-size: 0.75rem; color: #888; }
+        .header h2 { font-size: 1.3rem; font-weight: 700; color: #111; }
+        .seccion-titulo {
+            font-size: 1rem; font-weight: 700; color: #111;
+            border-bottom: 2px solid #111; padding-bottom: 0.4rem;
+            display: flex; justify-content: space-between;
+        }
+        .vacio { font-size: 0.9rem; color: #888; padding: 0.5rem 0; }
+        .pedido {
+            background: #f5f5f5;
+            border-radius: 16px;
+            padding: 1rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        .pedido--listo { background: #e6f2ec; }
+        .pedido__cabecera { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+        .pedido__codigo { font-family: ui-monospace, Menlo, monospace; font-size: 1.5rem; font-weight: 700; color: #111; }
+        .pedido__hora { font-size: 0.78rem; color: #777; }
+        .estado {
+            font-size: 0.72rem; font-weight: 700;
+            padding: 0.25rem 0.6rem; border-radius: 20px;
+            background: #111; color: #fff; white-space: nowrap;
+        }
+        .estado--CONFIRMADO { background: #ff8500; }
+        .estado--EN_PREPARACION { background: #111; }
+        .estado--LISTO { background: #286246; }
+        .estado--ENTREGADO { background: #999; }
+        .estado--CANCELADO { background: #c0392b; }
+        .items { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
+        .items li { font-size: 0.88rem; color: #222; display: flex; justify-content: space-between; gap: 1rem; }
+        .items small { color: #777; }
+        .total { font-size: 0.95rem; font-weight: 700; color: #111; display: flex; justify-content: space-between; }
+        .acciones { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .acciones form { flex: 1; }
+        .btn {
+            width: 100%;
+            border: none; border-radius: 10px;
+            padding: 0.75rem;
+            font-family: inherit; font-size: 0.85rem; font-weight: 700;
+            cursor: pointer;
+        }
+        .btn--avanzar { background: #111; color: #fff; }
+        .btn--cancelar { background: #fff; color: #c0392b; border: 1px solid #e3b5b0; }
+        .cerrado { display: flex; justify-content: space-between; font-size: 0.85rem; color: #555; padding: 0.4rem 0; border-bottom: 1px solid #eee; }
+        .btn-volver {
+            display: block; text-align: center; color: #111; font-size: 0.85rem; font-weight: 600;
+            text-decoration: none; padding: 0.8rem; border: 1px solid #ddd; border-radius: 12px;
+        }
+        .nota { font-size: 0.72rem; color: #888; }
+    </style>
+</head>
+<body>
+<div class="phone-frame">
+    <div class="header">
+        <p>Mostrador</p>
+        <h2>Pedidos</h2>
+    </div>
+    <p class="nota">La página se actualiza sola cada 30 segundos. Cobra al entregar: los clientes pagan al recoger.</p>
+
+    <p class="seccion-titulo">
+        <span>Por atender</span>
+        <span th:text="${#lists.size(pendientes)}">0</span>
+    </p>
+
+    <p class="vacio" th:if="${#lists.isEmpty(pendientes)}">No hay pedidos pendientes.</p>
+
+    <div th:each="p : ${pendientes}" class="pedido" th:classappend="${p.estado.name() == 'LISTO'} ? 'pedido--listo'">
+        <div class="pedido__cabecera">
+            <div>
+                <p class="pedido__codigo" th:text="${p.codigoVisible}">P–024</p>
+                <p class="pedido__hora" th:text="|${#temporals.format(p.fechaCreacion, 'HH:mm')} · ${#temporals.format(p.fechaCreacion, 'dd/MM')}|">12:31</p>
+            </div>
+            <span class="estado" th:classappend="|estado--${p.estado.name()}|" th:text="${p.estado.etiqueta}">Confirmado</span>
+        </div>
+        <ul class="items">
+            <li th:each="i : ${p.items}">
+                <span>
+                    <strong th:text="|${i.cantidad} ×|">1 ×</strong>
+                    <span th:text="${i.nombre}">Latte</span>
+                    <small th:if="${i.detalle}" th:text="|(${i.detalle})|">(16 oz)</small>
+                </span>
+                <span th:text="${fmt.precio(i.subtotal)}">S/ 10</span>
+            </li>
+        </ul>
+        <p class="total"><span>Total a cobrar</span><span th:text="${fmt.precio(p.total)}">S/ 20</span></p>
+        <div class="acciones">
+            <form th:if="${p.estado.siguiente != null}"
+                  th:action="@{/gestion-interna/pedidos/{id}/estado(id=${p.idPedido})}" method="post">
+                <input type="hidden" name="estado" th:value="${p.estado.siguiente.name()}">
+                <button type="submit" class="btn btn--avanzar"
+                        th:text="${p.estado.name() == 'CONFIRMADO'} ? 'Empezar preparación'
+                               : (${p.estado.name() == 'EN_PREPARACION'} ? 'Marcar listo' : 'Entregado y cobrado')">
+                    Avanzar</button>
+            </form>
+            <form th:action="@{/gestion-interna/pedidos/{id}/estado(id=${p.idPedido})}" method="post"
+                  onsubmit="return confirm('¿Cancelar este pedido?');">
+                <input type="hidden" name="estado" value="CANCELADO">
+                <button type="submit" class="btn btn--cancelar">Cancelar</button>
+            </form>
+        </div>
+    </div>
+
+    <p class="seccion-titulo">
+        <span>Cerrados hoy</span>
+        <span th:text="${#lists.size(cerrados)}">0</span>
+    </p>
+    <p class="vacio" th:if="${#lists.isEmpty(cerrados)}">Aún no hay pedidos cerrados hoy.</p>
+    <div th:each="p : ${cerrados}" class="cerrado">
+        <span><strong th:text="${p.codigoVisible}">P–020</strong> · <span th:text="${p.resumen}">Latte</span></span>
+        <span><span th:text="${fmt.precio(p.total)}">S/ 10</span> · <span th:text="${p.estado.etiqueta}">Entregado</span></span>
+    </div>
+
+    <a th:href="@{/gestion-interna/dashboard}" class="btn-volver">← Volver al dashboard</a>
+</div>
+</body>
+</html>

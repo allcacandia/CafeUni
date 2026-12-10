@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/app :: head('La carta')}"></head>
+<body>
+<div class="app">
+    <header th:replace="~{fragments/app :: barra('bolsa')}"></header>
+
+    <main class="contenido contenido--carta">
+        <div class="encabezado">
+            <p class="etiqueta">Pedidos para recoger</p>
+            <h1 class="encabezado__titulo">La carta</h1>
+            <p class="encabezado__bajada">Elige algo para tu siguiente descanso.</p>
+        </div>
+
+        <p class="aviso" th:if="${aviso}" th:text="${aviso}" role="status"></p>
+
+        <form class="buscador" th:action="@{/carta}" method="get" role="search">
+            <img th:src="@{/img/icons/buscar.svg}" width="18" height="18" alt="">
+            <label for="q" class="oculto-visual">Buscar en la carta</label>
+            <input id="q" type="search" name="q" th:value="${q}" placeholder="Buscar en la carta"
+                   maxlength="60" autocomplete="off" enterkeyhint="search">
+            <input th:if="${categoriaActual != null}" type="hidden" name="cat" th:value="${categoriaActual.name()}">
+        </form>
+
+        <div class="chips" aria-label="Categorías">
+            <a class="chip" th:href="${#strings.isEmpty(q)} ? @{/carta} : @{/carta(q=${q})}"
+               th:classappend="${categoriaActual == null} ? 'chip--activo'">Todos</a>
+            <a th:each="c : ${categorias}" class="chip"
+               th:href="${#strings.isEmpty(q)} ? @{/carta(cat=${c.name()})} : @{/carta(cat=${c.name()},q=${q})}"
+               th:classappend="${categoriaActual == c} ? 'chip--activo'"
+               th:text="${c.etiqueta}">Café</a>
+        </div>
+
+        <div class="titulo-seccion">
+            <h2 class="titulo-seccion__texto"
+                th:text="${!#strings.isEmpty(q)} ? 'Resultados' : (${categoriaActual != null} ? ${categoriaActual.etiqueta} : 'Toda la carta')">
+                Toda la carta</h2>
+            <p class="etiqueta"
+               th:text="|${fmt.dosCifras(#lists.size(productos))} ${#lists.size(productos) == 1 ? 'producto' : 'productos'}|">
+                04 productos</p>
+        </div>
+
+        <div th:if="${#lists.isEmpty(productos)}" class="vacio">
+            <strong th:text="${#strings.isEmpty(q)} ? 'Aún no hay productos aquí' : 'Sin resultados'">Sin resultados</strong>
+            <span th:text="${#strings.isEmpty(q)} ? 'Vuelve pronto: la carta se actualiza cada día.' : |No encontramos «${q}» en la carta.|"></span>
+        </div>
+
+        <div class="grilla" th:unless="${#lists.isEmpty(productos)}">
+            <article th:each="p : ${productos}" class="tarjeta">
+                <a th:href="@{/producto/{id}(id=${p.idProducto})}" tabindex="-1" aria-hidden="true">
+                    <div th:replace="~{fragments/app :: foto(${p.imagenUrl}, 'tarjeta__foto')}"></div>
+                </a>
+                <div class="tarjeta__cuerpo">
+                    <a class="tarjeta__nombre" th:href="@{/producto/{id}(id=${p.idProducto})}" th:text="${p.nombre}">Latte de la casa</a>
+                    <p class="tarjeta__desc" th:text="${p.descripcion}">Espresso doble con leche</p>
+                    <div class="tarjeta__pie">
+                        <span class="precio" th:text="${fmt.precio(p.precio)}">S/ 45</span>
+                        <a class="boton-mas boton-mas--chico" th:href="@{/producto/{id}(id=${p.idProducto})}"
+                           th:aria-label="|Agregar ${p.nombre}|">
+                            <img th:src="@{/img/icons/mas-blanco.svg}" width="17" height="17" alt="">
+                        </a>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <nav th:replace="~{fragments/app :: nav(${pestana})}"></nav>
+</div>
+</body>
+</html>

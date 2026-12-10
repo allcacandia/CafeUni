@@ -2,7 +2,6 @@ package com.ca.cafe_uni.model;
 
 import jakarta.persistence.*;
 
-import java.util.List;
 
 @Entity
 @Table(name = "DETALLE_MENU")
@@ -27,9 +26,6 @@ public class DetalleMenu {
 
     @Column(name = "disponible", nullable = false)
     private Boolean disponible = true;
-
-    @OneToMany(mappedBy = "detalleMenu")
-    private List<Resena> resenas;
 
     public Integer getIdDetalle() {
         return idDetalle;
@@ -71,11 +67,4 @@ public class DetalleMenu {
         this.disponible = disponible;
     }
 
-    public List<Resena> getResenas() {
-        return resenas;
-    }
-
-    public void setResenas(List<Resena> resenas) {
-        this.resenas = resenas;
-    }
 }

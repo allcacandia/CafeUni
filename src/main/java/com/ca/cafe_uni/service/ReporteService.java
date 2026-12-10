@@ -1,36 +1,58 @@
 package com.ca.cafe_uni.service;
 
-import com.ca.cafe_uni.repository.ResenaRepository;
+import com.ca.cafe_uni.model.Pedido;
+import com.ca.cafe_uni.repository.PedidoItemRepository;
+import com.ca.cafe_uni.repository.PedidoRepository;
 import com.ca.cafe_uni.repository.VisitaRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class ReporteService {
 
-    private final ResenaRepository resenaRepository;
+    private static final ZoneId ZONA_PERU = ZoneId.of("America/Lima");
+    private static final int TOP = 8;
+
+    private final PedidoItemRepository pedidoItemRepository;
+    private final PedidoRepository pedidoRepository;
     private final VisitaRepository visitaRepository;
 
-    /** Devuelve un mapa {nombrePlato: promedioCalificacion} del día de hoy. */
-    public Map<String, Double> mejoresCalificadosHoy() {
-        LocalDate hoy = LocalDate.now();
-        LocalDateTime inicio = hoy.atStartOfDay();
-        LocalDateTime fin = hoy.atTime(23, 59, 59);
+    /** {producto: unidades} más pedidos hoy (sin cancelados). */
+    public Map<String, Long> masPedidosHoy() {
+        LocalDate hoy = LocalDate.now(ZONA_PERU);
+        return masPedidos(hoy.atStartOfDay(), hoy.atTime(23, 59, 59));
+    }
 
-        List<Object[]> resultados = resenaRepository.mejoresCalificadosPorFecha(inicio, fin);
+    /** {producto: unidades} más pedidos en los últimos 7 días (sin cancelados). */
+    public Map<String, Long> masPedidosSemana() {
+        LocalDate hoy = LocalDate.now(ZONA_PERU);
+        return masPedidos(hoy.minusDays(6).atStartOfDay(), hoy.atTime(23, 59, 59));
+    }
 
-        Map<String, Double> mapa = new LinkedHashMap<>();
-        for (Object[] fila : resultados) {
-            String nombre = (String) fila[0];
-            Double promedio = (Double) fila[1];
-            mapa.put(nombre, Math.round(promedio * 10.0) / 10.0);
+    private Map<String, Long> masPedidos(LocalDateTime inicio, LocalDateTime fin) {
+        List<Object[]> filas = pedidoItemRepository.masPedidos(inicio, fin, Pedido.EstadoPedido.CANCELADO,
+                PageRequest.of(0, TOP));
+        Map<String, Long> mapa = new LinkedHashMap<>();
+        for (Object[] fila : filas) {
+            mapa.put((String) fila[0], ((Number) fila[1]).longValue());
         }
         return mapa;
+    }
+
+    /** Pedidos de hoy que no se cancelaron. */
+    public long pedidosHoy() {
+        LocalDate hoy = LocalDate.now(ZONA_PERU);
+        return pedidoRepository.countByFechaCreacionBetweenAndEstadoNot(
+                hoy.atStartOfDay(), hoy.atTime(23, 59, 59), Pedido.EstadoPedido.CANCELADO);
     }
 
     /** Devuelve un mapa {fecha: cantidadVisitas} de los últimos 7 días. */
@@ -45,24 +67,6 @@ public class ReporteService {
             mapa.put(fecha, total);
         }
         return mapa;
-    }
-
-    /** Devuelve el mejor calificado de cada día de la semana actual (lunes a hoy). */
-    public Map<String, String> mejoresCalificadosSemana() {
-        LocalDateTime inicio = LocalDate.now().with(java.time.DayOfWeek.MONDAY).atStartOfDay();
-        LocalDateTime fin = LocalDate.now().atTime(23, 59, 59);
-
-        List<Object[]> resultados = resenaRepository.mejoresCalificadosPorSemana(inicio, fin);
-
-        // Como la query ya viene ordenada por día y promedio DESC,
-        // el primer plato de cada día es el mejor calificado de ese día.
-        Map<String, String> mejoresPorDia = new LinkedHashMap<>();
-        for (Object[] fila : resultados) {
-            String dia = fila[0].toString();
-            String plato = (String) fila[1];
-            mejoresPorDia.putIfAbsent(dia, plato);
-        }
-        return mejoresPorDia;
     }
 
     /** Devuelve un mapa {dispositivo: cantidad} con el total de visitas por tipo de dispositivo. */

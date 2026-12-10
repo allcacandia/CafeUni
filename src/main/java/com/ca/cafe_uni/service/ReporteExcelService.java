@@ -21,15 +21,16 @@ public class ReporteExcelService {
             CellStyle estiloTitulo = crearEstiloTitulo(workbook);
             CellStyle estiloHeader = crearEstiloHeader(workbook);
 
-            // ── Hoja 1: Mejores calificados de hoy ──
-            Sheet hoja1 = workbook.createSheet("Calificaciones Hoy");
-            llenarHojaCalificaciones(hoja1, reporteService.mejoresCalificadosHoy(),
+            // ── Hoja 1: Más pedidos de hoy ──
+            Sheet hoja1 = workbook.createSheet("Pedidos Hoy");
+            llenarHojaLong(hoja1, reporteService.masPedidosHoy(),
+                    "Productos más pedidos hoy", "Producto", "Unidades",
                     estiloTitulo, estiloHeader);
 
-            // ── Hoja 2: Mejores calificados de la semana ──
-            Sheet hoja2 = workbook.createSheet("Calificaciones Semana");
-            llenarHojaTexto(hoja2, reporteService.mejoresCalificadosSemana(),
-                    "Mejor plato calificado por día", "Día", "Plato",
+            // ── Hoja 2: Más pedidos de la semana ──
+            Sheet hoja2 = workbook.createSheet("Pedidos Semana");
+            llenarHojaLong(hoja2, reporteService.masPedidosSemana(),
+                    "Productos más pedidos (últimos 7 días)", "Producto", "Unidades",
                     estiloTitulo, estiloHeader);
 
             // ── Hoja 3: Visitas por día ──
@@ -48,55 +49,6 @@ public class ReporteExcelService {
             workbook.write(out);
             return out.toByteArray();
         }
-    }
-
-    private void llenarHojaCalificaciones(Sheet hoja, Map<String, Double> datos,
-                                          CellStyle estiloTitulo, CellStyle estiloHeader) {
-        int filaIdx = 0;
-
-        Row titulo = hoja.createRow(filaIdx++);
-        Cell tituloCell = titulo.createCell(0);
-        tituloCell.setCellValue("Mejores platos calificados hoy");
-        tituloCell.setCellStyle(estiloTitulo);
-        filaIdx++;
-
-        Row header = hoja.createRow(filaIdx++);
-        crearCelda(header, 0, "Plato", estiloHeader);
-        crearCelda(header, 1, "Calificación promedio", estiloHeader);
-
-        for (Map.Entry<String, Double> entry : datos.entrySet()) {
-            Row fila = hoja.createRow(filaIdx++);
-            fila.createCell(0).setCellValue(entry.getKey());
-            fila.createCell(1).setCellValue(entry.getValue());
-        }
-
-        hoja.autoSizeColumn(0);
-        hoja.autoSizeColumn(1);
-    }
-
-    private void llenarHojaTexto(Sheet hoja, Map<String, String> datos, String titulo,
-                                 String col1, String col2,
-                                 CellStyle estiloTitulo, CellStyle estiloHeader) {
-        int filaIdx = 0;
-
-        Row filaTitulo = hoja.createRow(filaIdx++);
-        Cell tituloCell = filaTitulo.createCell(0);
-        tituloCell.setCellValue(titulo);
-        tituloCell.setCellStyle(estiloTitulo);
-        filaIdx++;
-
-        Row header = hoja.createRow(filaIdx++);
-        crearCelda(header, 0, col1, estiloHeader);
-        crearCelda(header, 1, col2, estiloHeader);
-
-        for (Map.Entry<String, String> entry : datos.entrySet()) {
-            Row fila = hoja.createRow(filaIdx++);
-            fila.createCell(0).setCellValue(entry.getKey());
-            fila.createCell(1).setCellValue(entry.getValue());
-        }
-
-        hoja.autoSizeColumn(0);
-        hoja.autoSizeColumn(1);
     }
 
     private void llenarHojaLong(Sheet hoja, Map<String, Long> datos, String titulo,

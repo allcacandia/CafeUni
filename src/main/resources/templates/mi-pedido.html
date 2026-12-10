@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/app :: head('Mi pedido')}"></head>
+<body>
+<div class="app">
+    <header th:replace="~{fragments/app :: barra('sede')}"></header>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <p class="etiqueta">Seguimiento de pedidos</p>
+            <h1 class="encabezado__titulo">Mi pedido</h1>
+            <p class="encabezado__bajada">Abre un pedido para ver su estado y los datos de recogida.</p>
+        </div>
+
+        <!-- Carrito sin confirmar -->
+        <th:block th:unless="${carrito.vacio}">
+            <div class="titulo-seccion">
+                <h2 class="titulo-seccion__texto">Por confirmar</h2>
+                <p class="etiqueta" th:text="|${fmt.dosCifras(carritoCantidad)} ${carritoCantidad == 1 ? 'producto' : 'productos'}|">02 productos</p>
+            </div>
+            <a class="pedido-card" th:href="@{/pedido/confirmar}">
+                <div class="pedido-card__cabecera">
+                    <span class="pedido-card__icono">
+                        <img th:src="@{/img/icons/recibo.svg}" width="19" height="19" alt="">
+                    </span>
+                    <span class="pedido-card__id">
+                        <span class="pedido-card__codigo">Tu pedido</span>
+                        <span class="pedido-card__sub">Aún no se envía al mostrador</span>
+                    </span>
+                    <span class="insignia">Sin confirmar</span>
+                </div>
+                <p class="pedido-card__resumen"
+                   th:text="${#strings.listJoin(carrito.lineas.![nombre], ', ')}">Latte de la casa, Croissant</p>
+                <hr class="separador">
+                <div class="pedido-card__pie">
+                    <span class="pedido-card__total" th:text="${fmt.precio(carrito.total)}">S/ 83</span>
+                    <span class="pedido-card__ver">
+                        Revisar y confirmar
+                        <img th:src="@{/img/icons/chevron.svg}" width="15" height="15" alt="">
+                    </span>
+                </div>
+            </a>
+        </th:block>
+
+        <!-- Pedidos en curso -->
+        <div class="titulo-seccion">
+            <h2 class="titulo-seccion__texto">En curso</h2>
+            <p class="etiqueta" th:text="|${fmt.dosCifras(#lists.size(enCurso))} ${#lists.size(enCurso) == 1 ? 'pedido' : 'pedidos'}|">01 pedido</p>
+        </div>
+
+        <div th:if="${#lists.isEmpty(enCurso)}" class="vacio">
+            <strong>No tienes pedidos en curso</strong>
+            <span th:if="${carrito.vacio}">Elige algo de la <a th:href="@{/carta}"><u>carta</u></a> o del <a th:href="@{/menu}"><u>menú del día</u></a>.</span>
+            <span th:unless="${carrito.vacio}">Confirma tu pedido para que lo preparemos.</span>
+        </div>
+
+        <a th:each="p : ${enCurso}" class="pedido-card" th:href="@{/pedido/{t}(t=${p.token})}"
+           th:insert="~{fragments/app :: tarjetaPedido(${p})}"></a>
+
+        <!-- Últimos pedidos terminados -->
+        <th:block th:unless="${#lists.isEmpty(anteriores)}">
+            <div class="titulo-seccion">
+                <h2 class="titulo-seccion__texto">Anteriores</h2>
+                <p class="etiqueta" th:text="|${fmt.dosCifras(#lists.size(anteriores))} ${#lists.size(anteriores) == 1 ? 'pedido' : 'pedidos'}|">01 pedido</p>
+            </div>
+            <a th:each="p : ${anteriores}" class="pedido-card" th:href="@{/pedido/{t}(t=${p.token})}"
+               th:insert="~{fragments/app :: tarjetaPedido(${p})}"></a>
+        </th:block>
+
+        <div th:replace="~{fragments/app :: punto}"></div>
+    </main>
+
+    <nav th:replace="~{fragments/app :: nav(${pestana})}"></nav>
+</div>
+
+</body>
+</html>
