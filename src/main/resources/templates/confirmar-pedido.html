@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/app :: head('Confirmar pedido')}"></head>
+<body>
+<div class="app">
+    <header th:replace="~{fragments/app :: barra('sede')}"></header>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <p class="etiqueta">Resumen del pedido</p>
+            <h1 class="encabezado__titulo">Confirmar pedido</h1>
+            <p class="encabezado__bajada">Revisa tus productos antes de confirmar.</p>
+        </div>
+
+        <p class="aviso" th:if="${aviso}" th:text="${aviso}" role="status"></p>
+
+        <div th:if="${resumen.vacio}" class="vacio">
+            <strong>Tu pedido está vacío</strong>
+            Agrega algo de la <a th:href="@{/carta}"><u>carta</u></a> o del <a th:href="@{/menu}"><u>menú del día</u></a>.
+        </div>
+
+        <th:block th:unless="${resumen.vacio}">
+            <div class="lista lista--confirmar">
+                <th:block th:each="l, it : ${resumen.lineas}">
+                    <div class="fila-producto">
+                        <div th:replace="~{fragments/app :: foto(${l.imagenUrl}, 'fila-producto__foto')}"></div>
+                        <div class="fila-producto__texto">
+                            <p class="fila-producto__nombre" th:text="${l.nombre}">Latte de la casa</p>
+                            <p class="fila-producto__desc" th:text="${l.detalle}">1 × 12 oz · Leche entera</p>
+                            <form th:action="@{/carrito/quitar}" method="post">
+                                <input type="hidden" name="idLinea" th:value="${l.id}">
+                                <button type="submit" class="quitar" th:aria-label="|Quitar ${l.nombre}|">Quitar</button>
+                            </form>
+                        </div>
+                        <span class="precio" th:text="${fmt.precio(l.subtotal)}">S/ 45</span>
+                    </div>
+                    <hr class="separador" th:unless="${it.last}">
+                </th:block>
+            </div>
+
+            <hr class="separador">
+
+            <div class="recogida">
+                <p class="etiqueta">Recogida en mostrador</p>
+                <div class="recogida__fila">
+                    <img th:src="@{/img/icons/pin-confirmar.svg}" width="19" height="19" alt="">
+                    <div class="punto__texto">
+                        <p class="punto__titulo" th:text="|Cafetería · ${cafeteria.sede}|">Cafetería · Campus Norte</p>
+                        <p class="punto__sub" th:text="${cafeteria.ubicacion}">Edificio A, planta baja</p>
+                    </div>
+                </div>
+                <div class="recogida__fila">
+                    <img th:src="@{/img/icons/reloj-recogida.svg}" width="18" height="18" alt="">
+                    <p class="recogida__tiempo" th:text="|Listo en ${cafeteria.tiempoPreparacion}|">Listo en 10–15 min</p>
+                </div>
+            </div>
+
+            <div class="pago">
+                <img th:src="@{/img/icons/tarjeta.svg}" width="20" height="20" alt="">
+                Paga al recoger
+            </div>
+
+            <div class="totales">
+                <div class="totales__fila"><span>Subtotal</span><span th:text="${fmt.precio(resumen.total)}">S/ 83</span></div>
+                <div class="totales__fila"><span>Servicio</span><span th:text="${fmt.precio(0)}">S/ 0</span></div>
+                <hr class="separador">
+                <div class="totales__total"><span>Total a pagar</span><span th:text="${fmt.precio(resumen.total)}">S/ 83</span></div>
+            </div>
+        </th:block>
+    </main>
+
+    <form class="accion" th:unless="${resumen.vacio}" th:action="@{/pedido/confirmar}" method="post" id="formConfirmar">
+        <button type="submit" class="accion__boton accion__boton--negro" id="botonConfirmar">
+            <span th:text="|Confirmar pedido · ${fmt.precio(resumen.total)}|">Confirmar pedido · S/ 83</span>
+            <img th:src="@{/img/icons/flecha-cta.svg}" width="19" height="19" alt="">
+        </button>
+    </form>
+    <th:block th:if="${resumen.vacio}">
+        <nav th:replace="~{fragments/app :: nav('pedido')}"></nav>
+    </th:block>
+</div>
+<script>
+    (function () {
+        const form = document.getElementById('formConfirmar');
+        if (!form) return;
+        const boton = document.getElementById('botonConfirmar');
+        // Evita crear dos pedidos con un doble toque
+        form.addEventListener('submit', () => { boton.disabled = true; });
+        window.addEventListener('pageshow', () => { boton.disabled = false; });
+    })();
+</script>
+</body>
+</html>

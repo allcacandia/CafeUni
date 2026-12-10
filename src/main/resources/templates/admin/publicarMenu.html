@@ -329,6 +329,34 @@
             white-space: nowrap;
         }
         .popup.visible { opacity: 1; }
+        .precios-menu {
+            background: #f5f5f5;
+            border-radius: 16px;
+            padding: 1rem 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+        .precios-menu__titulo { font-size: 0.85rem; font-weight: 700; color: #111; }
+        .precios-menu__ayuda { font-size: 0.72rem; color: #777; }
+        .precio-fila { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        .precio-fila label { font-size: 0.85rem; font-weight: 600; color: #333; }
+        .precio-fila input {
+            width: 8rem;
+            background: #e8e8e8;
+            border: none;
+            border-radius: 10px;
+            padding: 0.6rem 0.8rem;
+            font-size: 0.9rem;
+            font-family: 'Montserrat', sans-serif;
+            text-align: right;
+        }
+        .precios-menu button {
+            background: #111; color: #fff; border: none; border-radius: 10px;
+            padding: 0.7rem; font-weight: 600; font-family: 'Montserrat', sans-serif; cursor: pointer;
+        }
+        .precios-ok { font-size: 0.8rem; color: #286246; font-weight: 600; }
+        .precios-error { font-size: 0.8rem; color: #c0392b; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -347,6 +375,20 @@
             </svg>
         </div>
     </div>
+
+    <p class="seccion-titulo">Precios del menú</p>
+
+    <form th:action="@{/gestion-interna/publicarMenu/precios}" method="post" class="precios-menu">
+        <p class="precios-menu__ayuda">El precio se cobra por cada menú pedido. Sin precio, el menú se muestra pero no se puede pedir.</p>
+        <div class="precio-fila" th:each="t : ${tiposMenu}">
+            <label th:for="|precio_${t.idTipoMenu}|" th:text="${t.etiqueta}">Menú ejecutivo</label>
+            <input type="number" step="0.01" min="0" th:id="|precio_${t.idTipoMenu}|" th:name="|precio_${t.idTipoMenu}|"
+                   th:value="${t.precio}" placeholder="Sin precio"/>
+        </div>
+        <p class="precios-ok" th:if="${param.precios}">Precios guardados.</p>
+        <p class="precios-error" th:if="${param.errorPrecio}">Revisa los precios: deben ser números positivos.</p>
+        <button type="submit">Guardar precios</button>
+    </form>
 
     <p class="seccion-titulo">Menu del dia</p>
 
@@ -576,7 +618,7 @@
 <div class="modal-overlay" id="modalEliminar">
     <div class="modal-box">
         <p><strong>¿Eliminar el menú del día?</strong><br/>
-            Esto podría afectar otros campos como las reseñas. ¿Está seguro?</p>
+            Se eliminará el menú de hoy y sus platos. ¿Está seguro?</p>
         <div class="modal-botones">
             <button type="button" class="btn-cancelar" onclick="cerrarModalEliminar()">Cancelar</button>
             <form th:action="@{/gestion-interna/publicarMenu/eliminar}" method="post" style="flex:1;">

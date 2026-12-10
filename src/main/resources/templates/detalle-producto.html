@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/app :: head(${producto.nombre})}"></head>
+<body>
+<form class="app" th:action="@{/carrito/agregar}" method="post" id="formAgregar"
+      th:attr="data-precio=${producto.precio},data-recargo=${producto.recargoGrande},data-moneda=${fmt.moneda}">
+    <input type="hidden" name="idProducto" th:value="${producto.idProducto}">
+
+    <header class="barra">
+        <div class="barra__fila barra__fila--detalle">
+            <a class="boton-redondo" th:href="@{/carta}" aria-label="Volver a la carta">
+                <img th:src="@{/img/icons/atras.svg}" width="19" height="19" alt="">
+            </a>
+            <p class="etiqueta">La carta</p>
+            <a class="boton-redondo" th:href="@{/pedido}"
+               th:aria-label="${carritoCantidad > 0} ? |Mi pedido, ${carritoCantidad} productos sin confirmar| : 'Mi pedido'">
+                <img th:src="@{/img/icons/bolsa.svg}" width="19" height="19" alt="">
+                <span class="boton-redondo__contador" th:if="${carritoCantidad > 0}" th:text="${carritoCantidad}">2</span>
+            </a>
+        </div>
+    </header>
+
+    <main class="contenido contenido--detalle">
+        <div th:replace="~{fragments/app :: foto(${producto.imagenUrl}, 'detalle-foto')}"></div>
+
+        <div class="detalle-info">
+            <p class="etiqueta" th:text="${producto.categoria.etiqueta}">Café</p>
+            <div class="detalle-info__fila">
+                <h1 class="detalle-info__nombre" th:text="${producto.nombre}">Latte de la casa</h1>
+                <p class="detalle-info__precio" th:text="${fmt.precio(producto.precio)}">S/ 45</p>
+            </div>
+            <p class="detalle-info__desc" th:if="${producto.descripcion}" th:text="${producto.descripcion}">
+                Espresso doble con leche vaporizada.</p>
+        </div>
+
+        <hr class="separador">
+
+        <fieldset class="opcion-grupo" th:if="${producto.conTamanos}">
+            <legend class="opcion-grupo__titulo">Tamaño</legend>
+            <div class="tamanos">
+                <label class="tamano">
+                    <input type="radio" name="tamano" value="normal" checked>
+                    <span class="tamano__caja">
+                        <span class="tamano__nombre">12 oz</span>
+                        <img class="tamano__check" th:src="@{/img/icons/check-seleccion.svg}" width="15" height="15" alt="">
+                    </span>
+                </label>
+                <label class="tamano">
+                    <input type="radio" name="tamano" value="grande">
+                    <span class="tamano__caja">
+                        <span class="tamano__nombre">16 oz</span>
+                        <span class="tamano__extra" th:text="${fmt.recargo(producto.recargoGrande)}">+S/ 10</span>
+                        <img class="tamano__check" th:src="@{/img/icons/check-seleccion.svg}" width="15" height="15" alt="">
+                    </span>
+                </label>
+            </div>
+        </fieldset>
+
+        <div class="selector" th:if="${producto.conLeche}">
+            <label class="selector__label" for="leche">Leche</label>
+            <span class="selector__valor">
+                <span id="lecheElegida" th:text="${tiposLeche[0]}">Entera</span>
+                <img th:src="@{/img/icons/chevron-opcion.svg}" width="16" height="16" alt="">
+            </span>
+            <select id="leche" name="leche">
+                <option th:each="l : ${tiposLeche}" th:value="${l}" th:text="${l}">Entera</option>
+            </select>
+        </div>
+
+        <div class="cantidad">
+            <label class="cantidad__label" for="cantidad">Cantidad</label>
+            <div class="cantidad__control">
+                <button type="button" class="cantidad__boton" id="menos" aria-label="Quitar uno" disabled>
+                    <img th:src="@{/img/icons/menos.svg}" width="19" height="19" alt="">
+                </button>
+                <input class="cantidad__numero" id="cantidad" name="cantidad" type="number" value="1" min="1"
+                       max="10" inputmode="numeric">
+                <button type="button" class="cantidad__boton" id="mas" aria-label="Agregar uno">
+                    <img th:src="@{/img/icons/mas-cantidad.svg}" width="17" height="17" alt="">
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <div class="accion">
+        <button type="submit" class="accion__boton" id="botonAgregar">
+            <span>Agregar al pedido · <span id="totalBoton" th:text="${fmt.precio(producto.precio)}">S/ 45</span></span>
+            <img th:src="@{/img/icons/mas-cta.svg}" width="19" height="19" alt="">
+        </button>
+    </div>
+</form>
+
+<script>
+    (function () {
+        const form = document.getElementById('formAgregar');
+        const precio = parseFloat(form.dataset.precio);
+        const recargo = parseFloat(form.dataset.recargo || '0') || 0;
+        const moneda = form.dataset.moneda;
+        const cantidad = document.getElementById('cantidad');
+        const menos = document.getElementById('menos');
+        const total = document.getElementById('totalBoton');
+        const MAX = 10;
+
+        function formato(valor) {
+            const redondo = Math.round(valor * 100) / 100;
+            const numero = Number.isInteger(redondo) ? String(redondo) : redondo.toFixed(2);
+            return moneda + (moneda.length > 1 ? ' ' : '') + numero;
+        }
+
+        function actualizar() {
+            let n = parseInt(cantidad.value, 10);
+            if (isNaN(n) || n < 1) n = 1;
+            if (n > MAX) n = MAX;
+            cantidad.value = n;
+            const grande = form.querySelector('input[name="tamano"]:checked');
+            const unitario = precio + (grande && grande.value === 'grande' ? recargo : 0);
+            total.textContent = formato(unitario * n);
+            menos.disabled = n <= 1;
+            document.getElementById('mas').disabled = n >= MAX;
+        }
+
+        menos.addEventListener('click', () => { cantidad.value = parseInt(cantidad.value, 10) - 1; actualizar(); });
+        document.getElementById('mas').addEventListener('click', () => { cantidad.value = parseInt(cantidad.value, 10) + 1; actualizar(); });
+        cantidad.addEventListener('change', actualizar);
+        form.querySelectorAll('input[name="tamano"]').forEach(r => r.addEventListener('change', actualizar));
+
+        const leche = document.getElementById('leche');
+        if (leche) leche.addEventListener('change', () => {
+            document.getElementById('lecheElegida').textContent = leche.value;
+        });
+
+        form.addEventListener('submit', () => { document.getElementById('botonAgregar').disabled = true; });
+        window.addEventListener('pageshow', () => { document.getElementById('botonAgregar').disabled = false; });
+        actualizar();
+    })();
+</script>
+</body>
+</html>

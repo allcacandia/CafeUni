@@ -1,5 +1,11 @@
 package com.ca.cafe_uni.controler;
 
+import com.ca.cafe_uni.model.Pedido;
+import com.ca.cafe_uni.model.TipoMenu;
+import com.ca.cafe_uni.service.PedidoService;
+import java.math.BigDecimal;
+import java.util.Map;
+
 import com.ca.cafe_uni.model.MenuDiario;
 import com.ca.cafe_uni.model.Producto;
 import com.ca.cafe_uni.service.*;
@@ -32,10 +38,11 @@ public class AdminController {
     private final ReporteService reporteService;
     private final ReporteExcelService reporteExcelService;
     private final ImagenService imagenService;
+    private final PedidoService pedidoService;
     private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
 
 
-    public AdminController(LoginAttemptService loginAttemptService, HttpServletRequest request, ProductoService productoService, MenuService menuService, ReporteService reporteService, ReporteExcelService reporteExcelService, ImagenService imagenService) {
+    public AdminController(LoginAttemptService loginAttemptService, HttpServletRequest request, ProductoService productoService, MenuService menuService, ReporteService reporteService, ReporteExcelService reporteExcelService, ImagenService imagenService, PedidoService pedidoService) {
         this.loginAttemptService = loginAttemptService;
         this.request = request;
         this.productoService = productoService;
@@ -43,6 +50,7 @@ public class AdminController {
         this.reporteService = reporteService;
         this.reporteExcelService = reporteExcelService;
         this.imagenService = imagenService;
+        this.pedidoService = pedidoService;
     }
 
     @GetMapping("/login")
@@ -62,12 +70,25 @@ public class AdminController {
     }
 
     @GetMapping("/producto")
-    public String producto(@RequestParam(required = false) Boolean guardado, Model model) {
+    public String producto(@RequestParam(required = false) Boolean guardado,
+                           @RequestParam(required = false) String error, Model model) {
         model.addAttribute("producto", new Producto());
+        cargarListasProducto(model);
+        model.addAttribute("guardado", guardado);
+        if ("precio".equals(error)) {
+            model.addAttribute("errorEdicion", "Los productos de la carta necesitan un precio.");
+        }
+        return "admin/producto";
+    }
+
+    private void cargarListasProducto(Model model) {
         model.addAttribute("productos", productoService.listarTodos());
         model.addAttribute("categorias", Producto.CategoriaProducto.values());
-        model.addAttribute("guardado", guardado);
-        return "admin/producto";
+    }
+
+    /** Los productos de la carta (café, panadería, comida) se venden sueltos: necesitan precio. */
+    private static boolean faltaPrecio(Producto producto) {
+        return producto.getCategoria() != null && producto.getCategoria().isCarta() && producto.getPrecio() == null;
     }
 
     @PostMapping("/producto/guardar")
@@ -79,12 +100,14 @@ public class AdminController {
         logger.info("Guardando nuevo producto: {}", producto.getNombre());
 
         if (imagen.isEmpty()) {
-            result.rejectValue("imagen", "error.imagen", "La imagen es obligatorio");
+            result.rejectValue("imagen", "error.imagen", "La imagen es obligatoria");
+        }
+        if (faltaPrecio(producto)) {
+            result.rejectValue("precio", "error.precio", "Los productos de la carta necesitan un precio");
         }
 
         if (result.hasErrors()) {
-            model.addAttribute("productos", productoService.listarTodos());
-            model.addAttribute("categorias", Producto.CategoriaProducto.values());
+            cargarListasProducto(model);
             return "admin/producto";
         }
 
@@ -95,8 +118,7 @@ public class AdminController {
             logger.error("Error al procesar la imagen: {}", imagen.getOriginalFilename(), e);
             result.rejectValue("imagen", "error.imagen",
                     "El archivo de imagen no es válido. Asegúrate de que sea un JPG, PNG, GIF o WebP real.");
-            model.addAttribute("productos", productoService.listarTodos());
-            model.addAttribute("categorias", Producto.CategoriaProducto.values());
+            cargarListasProducto(model);
             return "admin/producto";
         }
 
@@ -109,8 +131,7 @@ public class AdminController {
     @GetMapping("/producto/editar/{id}")
     public String editarProductoForm(@PathVariable Integer id, Model model) {
         model.addAttribute("productoEditar", productoService.obtenerPorId(id));
-        model.addAttribute("productos", productoService.listarTodos());
-        model.addAttribute("categorias", Producto.CategoriaProducto.values());
+        cargarListasProducto(model);
         model.addAttribute("producto", new Producto());
         return "admin/producto";
     }
@@ -119,6 +140,9 @@ public class AdminController {
     public String actualizarProducto(@PathVariable Integer id,
                                      @ModelAttribute Producto producto,
                                      @RequestParam(value = "file", required = false) MultipartFile imagen) throws IOException {
+        if (faltaPrecio(producto) || producto.getNombre() == null || producto.getNombre().isBlank()) {
+            return "redirect:/gestion-interna/producto?error=precio";
+        }
         productoService.actualizar(id, producto, imagen);
         return "redirect:/gestion-interna/producto?actualizado=true";
     }
@@ -139,6 +163,7 @@ public class AdminController {
             model.addAttribute("detallesHoy", menuService.obtenerDetallesDisponibles(menuHoy.getIdMenu()));
         }
 
+        model.addAttribute("tiposMenu", menuService.listarTiposMenu());
         model.addAttribute("platos", productoService.listarPorCategoria("plato"));
         model.addAttribute("entradas", productoService.listarPorCategoria("entrada"));
         model.addAttribute("postres", productoService.listarPorCategoria("postre"));
@@ -171,11 +196,46 @@ public class AdminController {
         return "redirect:/gestion-interna/publicarMenu";
     }
 
+    /** Precio de cada tipo de menú. Llegan como precio_{idTipoMenu}; vacío = sin precio (no se puede pedir). */
+    @PostMapping("/publicarMenu/precios")
+    public String guardarPreciosMenu(@RequestParam Map<String, String> params) {
+        for (TipoMenu tipo : menuService.listarTiposMenu()) {
+            String valor = params.get("precio_" + tipo.getIdTipoMenu());
+            if (valor == null) continue;
+            BigDecimal precio;
+            try {
+                precio = valor.isBlank() ? null : new BigDecimal(valor.trim().replace(',', '.'));
+            } catch (NumberFormatException e) {
+                return "redirect:/gestion-interna/publicarMenu?errorPrecio=true";
+            }
+            if (precio != null && precio.signum() < 0) {
+                return "redirect:/gestion-interna/publicarMenu?errorPrecio=true";
+            }
+            menuService.actualizarPrecioTipo(tipo.getIdTipoMenu(), precio);
+        }
+        return "redirect:/gestion-interna/publicarMenu?precios=true";
+    }
+
+    @GetMapping("/pedidos")
+    public String pedidos(Model model) {
+        model.addAttribute("pendientes", pedidoService.pendientes());
+        model.addAttribute("cerrados", pedidoService.cerradosHoy());
+        return "admin/pedidos";
+    }
+
+    @PostMapping("/pedidos/{id}/estado")
+    public String cambiarEstadoPedido(@PathVariable Integer id, @RequestParam Pedido.EstadoPedido estado) {
+        try {
+            pedidoService.cambiarEstado(id, estado);
+        } catch (IllegalArgumentException e) {
+            logger.warn("Cambio de estado rechazado: {}", e.getMessage());
+        }
+        return "redirect:/gestion-interna/pedidos";
+    }
+
     @GetMapping("/reportes")
     public String reportes(Model model) {
-        model.addAttribute("mejoresCalificados", reporteService.mejoresCalificadosHoy());
-        model.addAttribute("visitasSemana", reporteService.visitasUltimos7Dias());
-        return "admin/reportes";
+        return "redirect:/gestion-interna/dashboard";
     }
 
     @GetMapping("/reportes/excel")
@@ -193,8 +253,10 @@ public class AdminController {
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
-        model.addAttribute("mejoresCalificados", reporteService.mejoresCalificadosHoy());
-        model.addAttribute("mejoresCalificadosSemana", reporteService.mejoresCalificadosSemana());
+        model.addAttribute("masPedidosHoy", reporteService.masPedidosHoy());
+        model.addAttribute("masPedidosSemana", reporteService.masPedidosSemana());
+        model.addAttribute("pedidosHoy", reporteService.pedidosHoy());
+        model.addAttribute("pedidosPendientes", pedidoService.pendientes().size());
         model.addAttribute("visitasSemana", reporteService.visitasUltimos7Dias());
         model.addAttribute("visitasPorDispositivo", reporteService.visitasPorDispositivo());
         return "admin/dashboard";

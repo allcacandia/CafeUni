@@ -160,6 +160,28 @@
         }
 
         /* Error de validación */
+        .campo-extra { display: flex; flex-direction: column; gap: 0.4rem; }
+        .campo-extra label, .titulo-opciones { font-size: 0.8rem; font-weight: 600; color: #333; }
+        .campo-extra input, .campo-extra textarea {
+            width: 100%;
+            background: #e8e8e8;
+            border: none;
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            font-family: 'Montserrat', sans-serif;
+            resize: vertical;
+        }
+        .ayuda { font-size: 0.72rem; color: #777; }
+        .opciones-carta {
+            display: flex; flex-direction: column; gap: 0.6rem;
+            border-top: 1px dashed #ccc; padding-top: 0.8rem;
+        }
+        .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #333; }
+        .check input { width: 18px; height: 18px; accent-color: #286246; }
+        .producto-precio { font-size: 0.8rem; font-weight: 700; color: #111; margin-left: 0.4rem; }
+        .producto-combo { font-size: 0.7rem; font-weight: 700; color: #fff; background: #286246; border-radius: 8px; padding: 0.1rem 0.45rem; margin-left: 0.3rem; }
+
         .error-msg {
             background: #fff0f0;
             border: 1px solid #ffcccc;
@@ -446,7 +468,7 @@
                         <option value="">Opciones</option>
                         <option th:each="cat : ${categorias}"
                                 th:value="${cat}"
-                                th:text="${cat}">
+                                th:text="${cat.etiqueta}">
                         </option>
                     </select>
                 </div>
@@ -463,8 +485,34 @@
                 </div>
             </div>
 
+            <!-- Precio y descripción -->
+            <div class="campos-row">
+                <div class="campo-extra" style="flex:1">
+                    <label for="precioNuevo">Precio</label>
+                    <input id="precioNuevo" type="number" step="0.01" min="0" th:field="*{precio}" placeholder="Ej. 8.50"/>
+                </div>
+            </div>
+            <p class="ayuda">Obligatorio para café, panadería y comida. Los platos del menú del día usan el precio del menú.</p>
+
+            <div class="campo-extra">
+                <label for="descripcionNueva">Descripción corta</label>
+                <textarea id="descripcionNueva" th:field="*{descripcion}" rows="2" maxlength="200"
+                          placeholder="Ej. Espresso doble con leche"></textarea>
+            </div>
+
+            <div class="opciones-carta">
+                <span class="titulo-opciones">Opciones (solo carta)</span>
+                <div class="campo-extra">
+                    <label for="recargoNuevo">Recargo por tamaño grande (16 oz)</label>
+                    <input id="recargoNuevo" type="number" step="0.01" min="0" th:field="*{recargoGrande}"
+                           placeholder="Vacío = sin elegir tamaño"/>
+                </div>
+                <label class="check"><input type="checkbox" th:field="*{conLeche}"/> Permite elegir tipo de leche</label>
+                <label class="check"><input type="checkbox" th:field="*{destacado}"/> Mostrar como «Combo del día» en el inicio</label>
+            </div>
+
             <!-- Error de validación -->
-            <div class="error-msg" th:if="${#fields.hasErrors('nombre') or #fields.hasErrors('categoria') or #fields.hasErrors('imagen')}">
+            <div class="error-msg" th:if="${#fields.hasErrors('*')}">
                 <span th:each="err : ${#fields.errors('*')}" th:text="${err}"></span>
             </div>
 
@@ -475,6 +523,8 @@
             </button>
         </div>
     </form>
+
+    <div class="error-msg" th:if="${errorEdicion}" th:text="${errorEdicion}"></div>
 
     <!-- Lista de productos -->
     <p class="seccion-titulo" style="border-bottom-color: #111;">Productos</p>
@@ -487,7 +537,9 @@
             <div class="producto-item">
                 <div>
                     <span class="producto-nombre" th:text="${p.nombre}">Nombre</span>
-                    <span class="producto-categoria" th:text="${p.categoria}">Categoría</span>
+                    <span class="producto-categoria" th:text="${p.categoria.etiqueta}">Categoría</span>
+                    <span class="producto-precio" th:if="${p.precio != null}" th:text="${fmt.precio(p.precio)}">S/ 8</span>
+                    <span class="producto-combo" th:if="${p.destacado}">Combo del día</span>
                 </div>
                 <div class="producto-acciones">
                     <button type="button" class="btn-editar-producto btn-editar-click"
@@ -509,10 +561,22 @@
                     <select name="categoria" class="select-editar">
                         <option th:each="cat : ${categorias}"
                                 th:value="${cat}"
-                                th:text="${cat}"
+                                th:text="${cat.etiqueta}"
                                 th:selected="${cat == p.categoria}">
                         </option>
                     </select>
+
+                    <input type="number" step="0.01" min="0" name="precio" th:value="${p.precio}"
+                           class="input-editar" placeholder="Precio"/>
+
+                    <textarea name="descripcion" class="input-editar" rows="2" maxlength="200"
+                              placeholder="Descripción corta" th:text="${p.descripcion}"></textarea>
+
+                    <input type="number" step="0.01" min="0" name="recargoGrande" th:value="${p.recargoGrande}"
+                           class="input-editar" placeholder="Recargo 16 oz (vacío = sin tamaños)"/>
+
+                    <label class="check"><input type="checkbox" name="conLeche" value="true" th:checked="${p.conLeche}"/> Permite elegir tipo de leche</label>
+                    <label class="check"><input type="checkbox" name="destacado" value="true" th:checked="${p.destacado}"/> Combo del día</label>
 
                     <label class="label-editar-imagen">
                         Nueva imagen (opcional)
@@ -573,7 +637,7 @@
 <div class="modal-overlay" id="modalEliminarProducto">
     <div class="modal-box">
         <p><strong>¿Eliminar <span id="nombreProductoEliminar"></span>?</strong><br/>
-            Esto eliminará también sus reseñas y detalles de menú asociados. ¿Está seguro?</p>
+            Se quitará también del menú del día. Los pedidos anteriores se conservan. ¿Está seguro?</p>
         <div class="modal-botones">
             <button type="button" class="btn-cancelar" onclick="cerrarModalEliminarProducto()">Cancelar</button>
             <form id="formEliminarProducto" method="post" style="flex:1;">

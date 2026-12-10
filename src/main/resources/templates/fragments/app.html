@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#fafafa">
+    <title th:text="${titulo} + ' · Cafetería Universitaria'">Cafetería Universitaria</title>
+    <link rel="preload" th:href="@{/fonts/inter-latin.woff2}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<!-- Barra de marca. modo = 'bolsa' (acceso a Mi pedido) o 'sede' (nombre de la sede) -->
+<header class="barra" th:fragment="barra(modo)">
+    <div class="barra__fila">
+        <a class="marca" th:href="@{/}" aria-label="Cafetería Universitaria, inicio">
+            <span class="marca__sello">
+                <img th:src="@{/img/icons/taza-marca.svg}" width="21" height="21" alt="">
+            </span>
+            <span class="marca__nombre">Cafetería Universitaria</span>
+        </a>
+        <a th:if="${modo == 'bolsa'}" class="boton-redondo" th:href="@{/pedido}"
+           th:aria-label="${carritoCantidad > 0} ? |Mi pedido, ${carritoCantidad} productos sin confirmar| : 'Mi pedido'">
+            <img th:src="@{/img/icons/bolsa.svg}" width="19" height="19" alt="">
+            <span class="boton-redondo__contador" th:if="${carritoCantidad > 0}" th:text="${carritoCantidad}">2</span>
+        </a>
+        <div th:if="${modo == 'sede'}" class="sede">
+            <img th:src="@{/img/icons/pin-sede.svg}" width="14" height="14" alt="">
+            <span class="etiqueta" th:text="${cafeteria.sede}">Campus Norte</span>
+        </div>
+    </div>
+</header>
+
+<!-- Foto de producto (o un recuadro con la taza si aún no tiene imagen) -->
+<div th:fragment="foto(url, clase)" class="foto" th:classappend="${clase}">
+    <img th:if="${url != null and !#strings.isEmpty(url)}" class="foto__img" th:src="@{${url}}" alt="" loading="lazy">
+    <img th:unless="${url != null and !#strings.isEmpty(url)}" class="foto__vacia"
+         th:src="@{/img/icons/taza-marca.svg}" width="21" height="21" alt="">
+</div>
+
+<!-- Pestañas principales -->
+<nav class="nav" th:fragment="nav(pestana)" aria-label="Secciones">
+    <a class="nav__tab" th:href="@{/}" th:classappend="${pestana == 'inicio'} ? 'nav__tab--activa'"
+       th:attr="aria-current=${pestana == 'inicio'} ? 'page'">
+        <span class="nav__indicador">
+            <img th:src="${pestana == 'inicio'} ? @{/img/icons/nav-inicio-activo.svg} : @{/img/icons/nav-inicio.svg}"
+                 width="17" height="17" alt="">
+        </span>
+        Inicio
+    </a>
+    <a class="nav__tab" th:href="@{/carta}" th:classappend="${pestana == 'carta'} ? 'nav__tab--activa'"
+       th:attr="aria-current=${pestana == 'carta'} ? 'page'">
+        <span class="nav__indicador">
+            <img th:src="${pestana == 'carta'} ? @{/img/icons/nav-carta-activo.svg} : @{/img/icons/nav-carta.svg}"
+                 width="17" height="17" alt="">
+        </span>
+        Carta
+    </a>
+    <a class="nav__tab" th:href="@{/menu}" th:classappend="${pestana == 'menu'} ? 'nav__tab--activa'"
+       th:attr="aria-current=${pestana == 'menu'} ? 'page'">
+        <span class="nav__indicador">
+            <img th:src="${pestana == 'menu'} ? @{/img/icons/nav-menu-activo.svg} : @{/img/icons/nav-menu.svg}"
+                 width="17" height="17" alt="">
+        </span>
+        Menú
+    </a>
+    <a class="nav__tab" th:href="@{/pedido}" th:classappend="${pestana == 'pedido'} ? 'nav__tab--activa'"
+       th:attr="aria-current=${pestana == 'pedido'} ? 'page'">
+        <span class="nav__indicador">
+            <img th:src="${pestana == 'pedido'} ? @{/img/icons/nav-pedido-activo.svg} : @{/img/icons/nav-pedido.svg}"
+                 width="17" height="17" alt="">
+        </span>
+        Mi pedido
+    </a>
+</nav>
+
+<!-- Punto de recogida -->
+<div th:fragment="punto" class="punto">
+    <img th:src="@{/img/icons/pin-recogida.svg}" width="21" height="21" alt="">
+    <div class="punto__texto">
+        <p class="punto__titulo" th:text="|Cafetería · ${cafeteria.sede}|">Cafetería · Campus Norte</p>
+        <p class="punto__sub" th:text="${cafeteria.ubicacion}">Edificio A, planta baja</p>
+    </div>
+</div>
+
+<!-- Tarjeta de un pedido en Mi pedido (se inserta dentro de un <a class="pedido-card">) -->
+<th:block th:fragment="tarjetaPedido(p)">
+    <div class="pedido-card__cabecera">
+        <span class="pedido-card__icono">
+            <img th:src="@{/img/icons/recibo.svg}" width="19" height="19" alt="">
+        </span>
+        <span class="pedido-card__id">
+            <span class="pedido-card__codigo" th:text="|Pedido ${p.codigoVisible}|">Pedido P–024</span>
+            <span class="pedido-card__sub">Recogida en mostrador</span>
+        </span>
+        <span class="insignia" th:classappend="${p.estado.name() == 'LISTO'} ? 'insignia--listo'"
+              th:text="${p.estado.name() == 'LISTO'} ? 'Listo' : ${p.estado.etiqueta}">En preparación</span>
+    </div>
+    <p class="pedido-card__resumen" th:text="${p.resumen}">Latte de la casa y croissant</p>
+    <hr class="separador">
+    <div class="pedido-card__pie">
+        <span class="pedido-card__total" th:text="${fmt.precio(p.total)}">S/ 83</span>
+        <span class="pedido-card__ver">
+            Ver estado
+            <img th:src="@{/img/icons/chevron.svg}" width="15" height="15" alt="">
+        </span>
+    </div>
+</th:block>
+
+</body>
+</html>
