@@ -1,0 +1,15 @@
+# Configuración para correr la app en tu computadora sin variables de entorno.
+# Copia este archivo como application-local.properties (está en .gitignore) y completa los valores.
+#   cp application-local.properties.example application-local.properties
+# Luego: ./mvnw spring-boot:run
+
+# Base de datos PostgreSQL local
+spring.datasource.url=jdbc:postgresql://localhost:5432/cafeteria
+spring.datasource.username=TU_USUARIO_DE_POSTGRES
+spring.datasource.password=TU_CONTRASEÑA_DE_POSTGRES
+
+# Usuario del panel /gestion-interna
+admin.username=admin
+admin.password=ELIGE_UNA_CONTRASEÑA
+
+# Sin SUPABASE_URL/SUPABASE_SERVICE_KEY las imágenes se guardan en disco local.

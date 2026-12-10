@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/app :: head(|Pedido ${pedido.codigoVisible}|)}"></head>
+<body>
+<div class="app" th:with="n=${pedido.estado.ordinal()}, cancelado=${pedido.estado.name() == 'CANCELADO'}">
+    <header th:replace="~{fragments/app :: barra('sede')}"></header>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <p class="etiqueta">Seguimiento</p>
+            <h1 class="encabezado__titulo">Tu pedido</h1>
+            <p class="encabezado__bajada" th:text="${cancelado} ? 'Este pedido fue cancelado. Si tienes dudas, acércate al mostrador.' : 'Consulta el estado antes de ir al mostrador.'">
+                Consulta el estado antes de ir al mostrador.</p>
+        </div>
+
+        <div class="ticket">
+            <div class="ticket__fila">
+                <p class="etiqueta etiqueta--clara">Código de recogida</p>
+                <span class="insignia insignia--clara" th:text="${pedido.estado.etiqueta}">En preparación</span>
+            </div>
+            <p class="ticket__codigo" th:text="${pedido.codigoVisible}">P–024</p>
+            <div class="ticket__tiempo" th:if="${pedido.estado.enCurso}">
+                <img th:src="@{/img/icons/reloj-ticket.svg}" width="16" height="16" alt="">
+                <span th:text="${pedido.estado.name() == 'LISTO'} ? 'Ya puedes recogerlo' : |Tiempo estimado: ${cafeteria.tiempoPreparacion}|">
+                    Tiempo estimado: 10–15 min</span>
+            </div>
+        </div>
+
+        <section class="progreso" th:unless="${cancelado}" aria-label="Estado del pedido">
+            <h2 class="progreso__titulo">Estado del pedido</h2>
+
+            <div class="paso" th:classappend="${n == 0} ? 'paso--actual' : ''">
+                <span class="paso__indicador">
+                    <img th:if="${n > 0}" th:src="@{/img/icons/estado-confirmado.svg}" width="17" height="17" alt="">
+                    <img th:if="${n == 0}" th:src="@{/img/icons/check-seleccion.svg}" width="15" height="15" alt="">
+                </span>
+                <div class="paso__texto">
+                    <p class="paso__nombre">Confirmado</p>
+                    <p class="paso__desc">Recibimos tu pedido.</p>
+                </div>
+            </div>
+            <hr class="separador">
+            <div class="paso" th:classappend="${n == 1} ? 'paso--actual' : (${n < 1} ? 'paso--pendiente' : '')">
+                <span class="paso__indicador">
+                    <img th:if="${n > 1}" th:src="@{/img/icons/estado-confirmado.svg}" width="17" height="17" alt="">
+                    <img th:if="${n <= 1}" class="paso__icono-claro" th:src="@{/img/icons/estado-preparacion.svg}" width="17" height="17" alt="">
+                </span>
+                <div class="paso__texto">
+                    <p class="paso__nombre">En preparación</p>
+                    <p class="paso__desc">Estamos preparando tus productos.</p>
+                </div>
+            </div>
+            <hr class="separador">
+            <div class="paso" th:classappend="${n == 2} ? 'paso--actual' : (${n < 2} ? 'paso--pendiente' : '')">
+                <span class="paso__indicador">
+                    <img th:if="${n > 2}" th:src="@{/img/icons/estado-confirmado.svg}" width="17" height="17" alt="">
+                    <img th:if="${n == 2}" th:src="@{/img/icons/nav-pedido-activo.svg}" width="17" height="17" alt="">
+                    <img th:if="${n < 2}" th:src="@{/img/icons/nav-pedido.svg}" width="17" height="17" alt="">
+                </span>
+                <div class="paso__texto">
+                    <p class="paso__nombre">Listo para recoger</p>
+                    <p class="paso__desc">Muestra tu código en el mostrador.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="lista" aria-label="Productos del pedido">
+            <div class="titulo-seccion">
+                <h2 class="progreso__titulo">Productos</h2>
+                <span class="precio" th:text="${fmt.precio(pedido.total)}">S/ 83</span>
+            </div>
+            <div th:each="i : ${pedido.items}" class="totales__fila">
+                <span th:text="|${i.cantidad} × ${i.nombre}${i.detalle != null ? ' · ' + i.detalle : ''}|">1 × Latte de la casa · 12 oz</span>
+                <span th:text="${fmt.precio(i.subtotal)}">S/ 45</span>
+            </div>
+            <div class="totales__fila"><span>Pago</span><span>Al recoger</span></div>
+        </section>
+
+        <div th:replace="~{fragments/app :: punto}"></div>
+    </main>
+
+    <nav th:replace="~{fragments/app :: nav(${pestana})}"></nav>
+</div>
+<script th:if="${pedido.estado.enCurso}">
+    // El estado lo cambia el mostrador: se refresca solo cada 20 segundos
+    setTimeout(() => location.reload(), 20000);
+</script>
+</body>
+</html>

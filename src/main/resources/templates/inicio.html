@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/app :: head('Inicio')}"></head>
+<body>
+<div class="app">
+    <header th:replace="~{fragments/app :: barra('bolsa')}"></header>
+
+    <main class="contenido">
+        <div class="encabezado">
+            <p class="etiqueta">Cafetería universitaria</p>
+            <h1 class="encabezado__titulo">Tu pausa<br>entre clases.</h1>
+            <p class="encabezado__bajada">Pide por adelantado y recoge en el campus.</p>
+        </div>
+
+        <a th:if="${combo != null}" class="combo" th:href="@{/producto/{id}(id=${combo.idProducto})}">
+            <img th:if="${!#strings.isEmpty(combo.imagenUrl)}" class="combo__foto" th:src="@{${combo.imagenUrl}}" alt="">
+            <span class="combo__velo"></span>
+            <span class="combo__texto">
+                <span class="etiqueta etiqueta--clara">Combo del día</span>
+                <span class="combo__nombre" th:text="${combo.nombre}">Café + croissant</span>
+                <span class="combo__precio">
+                    <span th:text="${fmt.precio(combo.precio)}">S/ 75</span>
+                    <img th:src="@{/img/icons/flecha-combo.svg}" width="16" height="16" alt="">
+                </span>
+            </span>
+        </a>
+
+        <div class="titulo-seccion">
+            <h2 class="titulo-seccion__texto titulo-seccion__texto--grande">Los favoritos</h2>
+            <a class="enlace-flecha" th:href="@{/carta}">
+                Ver carta
+                <img th:src="@{/img/icons/flecha-ver-carta.svg}" width="15" height="15" alt="">
+            </a>
+        </div>
+
+        <div th:if="${#lists.isEmpty(favoritos)}" class="vacio">
+            <strong>La carta se está preparando</strong>
+            Pronto verás aquí los productos más pedidos.
+        </div>
+
+        <div class="lista" th:unless="${#lists.isEmpty(favoritos)}">
+            <th:block th:each="p, it : ${favoritos}">
+                <div class="fila-producto">
+                    <div th:replace="~{fragments/app :: foto(${p.imagenUrl}, 'fila-producto__foto')}"></div>
+                    <a class="fila-producto__texto" th:href="@{/producto/{id}(id=${p.idProducto})}">
+                        <span class="fila-producto__nombre" th:text="${p.nombre}">Latte de la casa</span>
+                        <span class="fila-producto__desc" th:text="${p.descripcion}">Espresso doble con leche</span>
+                    </a>
+                    <div class="fila-producto__lado">
+                        <span class="precio" th:text="${fmt.precio(p.precio)}">S/ 45</span>
+                        <a class="boton-mas" th:href="@{/producto/{id}(id=${p.idProducto})}"
+                           th:aria-label="|Agregar ${p.nombre}|">
+                            <img th:src="@{/img/icons/mas-blanco.svg}" width="17" height="17" alt="">
+                        </a>
+                    </div>
+                </div>
+                <hr class="separador" th:unless="${it.last}">
+            </th:block>
+        </div>
+    </main>
+
+    <nav th:replace="~{fragments/app :: nav(${pestana})}"></nav>
+</div>
+</body>
+</html>
