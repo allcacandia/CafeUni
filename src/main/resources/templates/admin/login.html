@@ -1,150 +1,120 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Admin – Grand Central</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background: #111;
-      font-family: 'Montserrat', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .login-card {
-      background: #fff;
-      border-radius: 16px;
-      padding: 2.5rem 2rem;
-      width: 100%;
-      max-width: 380px;
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-
-    .login-card h2 {
-      font-size: 1.3rem;
-      font-weight: 700;
-      text-align: center;
-      color: #111;
-    }
-
-    .login-card p {
-      font-size: 0.8rem;
-      text-align: center;
-      color: #888;
-    }
-
-    .campo {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .campo label {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #111;
-    }
-
-    .campo input {
-      border: 1.5px solid #ddd;
-      border-radius: 10px;
-      padding: 0.75rem 1rem;
-      font-size: 0.95rem;
-      font-family: 'Montserrat', sans-serif;
-      outline: none;
-      transition: border 0.2s;
-    }
-
-    .campo input:focus {
-      border-color: #111;
-    }
-
-    .error {
-      background: #fff0f0;
-      border: 1px solid #ffcccc;
-      color: #cc0000;
-      padding: 0.75rem;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      text-align: center;
-    }
-
-    .btn-login {
-      background: #111;
-      color: #fff;
-      border: none;
-      padding: 0.9rem;
-      border-radius: 12px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      font-family: 'Montserrat', sans-serif;
-      transition: background 0.2s;
-    }
-
-    .btn-login:hover {
-      background: #333;
-    }
-  </style>
-</head>
-
+<head th:replace="~{fragments/admin :: head('Ingresar')}"></head>
 <body>
-<div class="login-card">
-  <h2>Panel de Administración</h2>
-  <p>Grand Central – UTP</p>
+<svg th:replace="~{fragments/admin :: iconos}"></svg>
 
-  <div th:if="${error}" class="error">
-    <span th:text="${error}"></span>
-  </div>
+<div class="login">
+    <section class="login__portada" aria-hidden="true">
+        <span class="login__taza"><img th:src="@{/img/icons/taza-marca.svg}" width="28" height="28" alt=""></span>
+        <p class="eyebrow">Cafetería Universitaria · Gestión interna</p>
+        <p class="login__lema">Todo tu turno,<br>en un solo lugar.</p>
+        <p class="login__bajada">Pedidos en tiempo real, carta, menú del día y reportes.</p>
+    </section>
 
-  <form th:action="@{/gestion-interna/login-process}" method="post">
-    <div style="display:flex; flex-direction:column; gap:1rem;">
-      <div class="campo">
-        <label for="username">Usuario</label>
-        <input type="text" id="username" name="username" placeholder="usuario"/>
-      </div>
-      <div class="campo">
-        <label for="password">Contraseña</label>
-        <input type="password" id="password" name="password" placeholder="contraseña"/>
-      </div>
-      <button type="submit" class="btn-login" id="btn-login"
-              th:disabled="${bloqueado}">Ingresar</button>
-    </div>
-  </form>
+    <main class="login__acceso">
+        <form class="login__form" th:action="@{/gestion-interna/login-process}" method="post">
+            <span class="marca">
+                <span class="marca__sello"><img th:src="@{/img/icons/taza-marca.svg}" width="21" height="21" alt=""></span>
+                <span class="marca__nombre" style="font-size:15px">Cafetería Universitaria</span>
+            </span>
 
-  <div th:if="${bloqueado}" class="error" id="bloqueo-msg"
-       th:data-segundos="${segundos}">
-    Demasiados intentos fallidos. Espera
-    <span id="contador" th:text="${segundos}"></span> segundos.
-  </div>
+            <div class="login__titulos">
+                <p class="eyebrow">Gestión interna</p>
+                <h1>Panel de Administración</h1>
+                <p>Ingresa con tu usuario para gestionar pedidos, productos y el menú del día.</p>
+            </div>
 
+            <div th:if="${error != null and bloqueado == null}" class="aviso aviso--error" role="alert">
+                <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-alerta"/></svg>
+                <span class="aviso__texto" th:text="${error}">Usuario o contraseña incorrectos.</span>
+            </div>
+
+            <div th:if="${bloqueado}" class="aviso aviso--aviso" role="alert" id="bloqueo" th:data-segundos="${segundos}">
+                <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-reloj"/></svg>
+                <span class="aviso__texto">Demasiados intentos. Vuelve a intentarlo en
+                    <strong id="contador" th:text="${segundos} + ' s'">04:52</strong>.</span>
+            </div>
+
+            <fieldset class="campos" id="campos" th:disabled="${bloqueado}">
+                <div class="campo">
+                    <label class="campo__etiqueta" for="username">Usuario</label>
+                    <div class="campo__control">
+                        <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-usuario"/></svg>
+                        <input type="text" id="username" name="username" placeholder="usuario"
+                               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+                    </div>
+                </div>
+                <div class="campo">
+                    <label class="campo__etiqueta" for="password">Contraseña</label>
+                    <div class="campo__control campo__control--clave">
+                        <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-candado"/></svg>
+                        <input type="password" id="password" name="password" placeholder="contraseña"
+                               autocomplete="current-password" required>
+                        <button type="button" class="ojo" id="verClave" aria-controls="password"
+                                aria-pressed="false" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                            <svg class="i ojo__abierto" width="18" height="18" aria-hidden="true"><use href="#i-ojo"/></svg>
+                            <svg class="i ojo__cerrado" width="18" height="18" aria-hidden="true"><use href="#i-ojo-cerrado"/></svg>
+                        </button>
+                    </div>
+                    <p class="campo__ayuda" id="ayudaClave">Toca el ojo para ver la contraseña.</p>
+                </div>
+            </fieldset>
+
+            <button type="submit" class="btn btn--oscuro btn--bloque" id="ingresar" th:disabled="${bloqueado}">
+                <svg class="i" width="18" height="18" aria-hidden="true"><use th:href="${bloqueado} ? '#i-candado' : '#i-flecha'" href="#i-flecha"/></svg>
+                <span id="textoIngresar" th:text="${bloqueado} ? 'Bloqueado' : 'Ingresar'">Ingresar</span>
+            </button>
+
+            <p class="login__pie">
+                <svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-candado"/></svg>
+                Acceso solo para personal autorizado.
+            </p>
+        </form>
+    </main>
 </div>
 
-<script th:if="${bloqueado}">
-  const msg = document.getElementById('bloqueo-msg');
-  const btn = document.getElementById('btn-login');
-  let restantes = parseInt(msg.getAttribute('data-segundos'));
-  const contador = document.getElementById('contador');
+<script>
+    // Mostrar / ocultar la contraseña
+    (function () {
+        const boton = document.getElementById('verClave');
+        const clave = document.getElementById('password');
+        const ayuda = document.getElementById('ayudaClave');
+        boton.addEventListener('click', () => {
+            const visible = clave.type === 'password';
+            clave.type = visible ? 'text' : 'password';
+            const texto = visible ? 'Ocultar contraseña' : 'Mostrar contraseña';
+            boton.setAttribute('aria-pressed', String(visible));
+            boton.setAttribute('aria-label', texto);
+            boton.title = texto;
+            ayuda.textContent = visible ? 'Contraseña visible · toca el ojo para ocultarla.' : 'Toca el ojo para ver la contraseña.';
+            clave.focus({ preventScroll: true });
+        });
+        // Al enviar, vuelve a ocultarla para que el navegador no la guarde como texto visible
+        boton.form.addEventListener('submit', () => { clave.type = 'password'; });
+    })();
 
-  btn.disabled = true;
-
-  const intervalo = setInterval(() => {
-    restantes--;
-    contador.textContent = restantes;
-
-    if (restantes <= 0) {
-      clearInterval(intervalo);
-      msg.style.display = 'none';
-      btn.disabled = false;
-    }
-  }, 1000);
+    // Cuenta regresiva del bloqueo por intentos
+    (function () {
+        const aviso = document.getElementById('bloqueo');
+        if (!aviso) return;
+        let restantes = parseInt(aviso.getAttribute('data-segundos'), 10) || 0;
+        const contador = document.getElementById('contador');
+        const formato = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        const pintar = () => { contador.textContent = formato(restantes); };
+        pintar();
+        const intervalo = setInterval(() => {
+            restantes--;
+            if (restantes > 0) { pintar(); return; }
+            clearInterval(intervalo);
+            aviso.remove();
+            document.getElementById('campos').disabled = false;
+            const boton = document.getElementById('ingresar');
+            boton.disabled = false;
+            boton.querySelector('use').setAttribute('href', '#i-flecha');
+            document.getElementById('textoIngresar').textContent = 'Ingresar';
+        }, 1000);
+    })();
 </script>
 </body>
 </html>
