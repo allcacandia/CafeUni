@@ -25,6 +25,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 @Controller
@@ -253,12 +257,105 @@ public class AdminController {
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
-        model.addAttribute("masPedidosHoy", reporteService.masPedidosHoy());
-        model.addAttribute("masPedidosSemana", reporteService.masPedidosSemana());
+        model.addAttribute("fechaHoy", LocalDate.now(ZONA_PERU)
+                .format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", java.util.Locale.forLanguageTag("es-PE"))));
         model.addAttribute("pedidosHoy", reporteService.pedidosHoy());
         model.addAttribute("pedidosPendientes", pedidoService.pendientes().size());
-        model.addAttribute("visitasSemana", reporteService.visitasUltimos7Dias());
-        model.addAttribute("visitasPorDispositivo", reporteService.visitasPorDispositivo());
+        model.addAttribute("barrasHoy", barrasRelativas(reporteService.masPedidosHoy()));
+        model.addAttribute("barrasSemana", barrasRelativas(reporteService.masPedidosSemana()));
+
+        List<Barra> visitas = visitasPorDia(reporteService.visitasUltimos7Dias());
+        model.addAttribute("visitasDias", visitas);
+        model.addAttribute("totalVisitasSemana", visitas.stream().mapToLong(Barra::getValor).sum());
+
+        List<Barra> dispositivos = partesDelTotal(reporteService.visitasPorDispositivo());
+        model.addAttribute("dispositivos", dispositivos);
+        model.addAttribute("totalVisitas", dispositivos.stream().mapToLong(Barra::getValor).sum());
+        model.addAttribute("dispositivoPrincipal", dispositivos.isEmpty() ? null : dispositivos.get(0));
+        model.addAttribute("donaGradiente", gradienteDona(dispositivos));
         return "admin/dashboard";
+    }
+
+    // ── Datos de los gráficos del dashboard ─────────────────────────────────
+
+    private static final ZoneId ZONA_PERU = ZoneId.of("America/Lima");
+    private static final String[] DIAS = {"Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"};
+    /** Colores de las porciones de la dona, en el mismo orden que la leyenda (ver admin.css). */
+    private static final String[] COLORES_DONA = {"var(--verde)", "var(--tinta)", "var(--info)", "var(--aviso)", "var(--tenue)"};
+
+    /** Barras con el tamaño relativo al mayor valor (el primero, porque vienen ordenadas de mayor a menor). */
+    private static List<Barra> barrasRelativas(Map<String, Long> datos) {
+        long max = datos.values().stream().mapToLong(Long::longValue).max().orElse(1);
+        List<Barra> barras = new ArrayList<>();
+        boolean primera = true;
+        for (Map.Entry<String, Long> e : datos.entrySet()) {
+            barras.add(new Barra(e.getKey(), null, e.getValue(), porcentaje(e.getValue(), max), primera));
+            primera = false;
+        }
+        return barras;
+    }
+
+    /** Siete columnas, de hace 6 días a hoy; los días sin visitas valen 0. */
+    private static List<Barra> visitasPorDia(Map<String, Long> porFecha) {
+        LocalDate hoy = LocalDate.now(ZONA_PERU);
+        Map<LocalDate, Long> valores = new HashMap<>();
+        for (Map.Entry<String, Long> e : porFecha.entrySet()) {
+            try {
+                valores.put(LocalDate.parse(e.getKey().substring(0, 10)), e.getValue());
+            } catch (RuntimeException ignorada) {
+                // fecha con otro formato: se omite del gráfico
+            }
+        }
+        long max = Math.max(1, valores.values().stream().mapToLong(Long::longValue).max().orElse(1));
+        List<Barra> dias = new ArrayList<>();
+        for (int i = 6; i >= 0; i--) {
+            LocalDate dia = hoy.minusDays(i);
+            long valor = valores.getOrDefault(dia, 0L);
+            String etiqueta = i == 0 ? "Hoy" : DIAS[dia.getDayOfWeek().getValue() - 1];
+            dias.add(new Barra(etiqueta, String.valueOf(dia.getDayOfMonth()), valor, porcentaje(valor, max), i == 0));
+        }
+        return dias;
+    }
+
+    /** Porciones de un total (para la dona), de mayor a menor. */
+    private static List<Barra> partesDelTotal(Map<String, Long> datos) {
+        long total = Math.max(1, datos.values().stream().mapToLong(Long::longValue).sum());
+        List<Barra> partes = new ArrayList<>();
+        datos.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .forEach(e -> partes.add(new Barra(nombreDispositivo(e.getKey()), null, e.getValue(),
+                        porcentaje(e.getValue(), total), partes.isEmpty())));
+        return partes;
+    }
+
+    private static String nombreDispositivo(String clave) {
+        if (clave == null) return "Desconocido";
+        return switch (clave) {
+            case "Movil-Android" -> "Android";
+            case "Movil-iPhone" -> "iPhone";
+            case "Escritorio" -> "Computadora";
+            default -> clave;
+        };
+    }
+
+    /** conic-gradient de la dona: cada dispositivo ocupa su parte del círculo. */
+    private static String gradienteDona(List<Barra> partes) {
+        long total = partes.stream().mapToLong(Barra::getValor).sum();
+        if (total == 0) return "conic-gradient(var(--suave) 0 100%)";
+        StringBuilder sb = new StringBuilder("conic-gradient(");
+        double acumulado = 0;
+        for (int i = 0; i < partes.size(); i++) {
+            double inicio = acumulado;
+            acumulado += partes.get(i).getValor() * 100.0 / total;
+            if (i > 0) sb.append(", ");
+            sb.append(COLORES_DONA[Math.min(i, COLORES_DONA.length - 1)])
+              .append(String.format(java.util.Locale.ROOT, " %.2f%% %.2f%%", inicio, acumulado));
+        }
+        return sb.append(")").toString();
+    }
+
+    private static int porcentaje(long valor, long base) {
+        if (base <= 0) return 0;
+        return (int) Math.round(valor * 100.0 / base);
     }
 }

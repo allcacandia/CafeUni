@@ -1,144 +1,154 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <meta http-equiv="refresh" content="30">
-    <title>Pedidos – Admin</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            background: #f0f0f0;
-            font-family: 'Montserrat', sans-serif;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-        }
-        .phone-frame {
-            width: 100%;
-            max-width: 720px;
-            min-height: 100vh;
-            background: #fff;
-            display: flex;
-            flex-direction: column;
-            padding: 2rem 1.5rem 3rem;
-            gap: 1.2rem;
-        }
-        .header p { font-size: 0.75rem; color: #888; }
-        .header h2 { font-size: 1.3rem; font-weight: 700; color: #111; }
-        .seccion-titulo {
-            font-size: 1rem; font-weight: 700; color: #111;
-            border-bottom: 2px solid #111; padding-bottom: 0.4rem;
-            display: flex; justify-content: space-between;
-        }
-        .vacio { font-size: 0.9rem; color: #888; padding: 0.5rem 0; }
-        .pedido {
-            background: #f5f5f5;
-            border-radius: 16px;
-            padding: 1rem 1.1rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.6rem;
-        }
-        .pedido--listo { background: #e6f2ec; }
-        .pedido__cabecera { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-        .pedido__codigo { font-family: ui-monospace, Menlo, monospace; font-size: 1.5rem; font-weight: 700; color: #111; }
-        .pedido__hora { font-size: 0.78rem; color: #777; }
-        .estado {
-            font-size: 0.72rem; font-weight: 700;
-            padding: 0.25rem 0.6rem; border-radius: 20px;
-            background: #111; color: #fff; white-space: nowrap;
-        }
-        .estado--CONFIRMADO { background: #ff8500; }
-        .estado--EN_PREPARACION { background: #111; }
-        .estado--LISTO { background: #286246; }
-        .estado--ENTREGADO { background: #999; }
-        .estado--CANCELADO { background: #c0392b; }
-        .items { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
-        .items li { font-size: 0.88rem; color: #222; display: flex; justify-content: space-between; gap: 1rem; }
-        .items small { color: #777; }
-        .total { font-size: 0.95rem; font-weight: 700; color: #111; display: flex; justify-content: space-between; }
-        .acciones { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-        .acciones form { flex: 1; }
-        .btn {
-            width: 100%;
-            border: none; border-radius: 10px;
-            padding: 0.75rem;
-            font-family: inherit; font-size: 0.85rem; font-weight: 700;
-            cursor: pointer;
-        }
-        .btn--avanzar { background: #111; color: #fff; }
-        .btn--cancelar { background: #fff; color: #c0392b; border: 1px solid #e3b5b0; }
-        .cerrado { display: flex; justify-content: space-between; font-size: 0.85rem; color: #555; padding: 0.4rem 0; border-bottom: 1px solid #eee; }
-        .btn-volver {
-            display: block; text-align: center; color: #111; font-size: 0.85rem; font-weight: 600;
-            text-decoration: none; padding: 0.8rem; border: 1px solid #ddd; border-radius: 12px;
-        }
-        .nota { font-size: 0.72rem; color: #888; }
-    </style>
-</head>
+<head th:replace="~{fragments/admin :: head('Pedidos')}"></head>
 <body>
-<div class="phone-frame">
-    <div class="header">
-        <p>Mostrador</p>
-        <h2>Pedidos</h2>
-    </div>
-    <p class="nota">La página se actualiza sola cada 30 segundos. Cobra al entregar: los clientes pagan al recoger.</p>
+<svg th:replace="~{fragments/admin :: iconos}"></svg>
 
-    <p class="seccion-titulo">
-        <span>Por atender</span>
-        <span th:text="${#lists.size(pendientes)}">0</span>
-    </p>
-
-    <p class="vacio" th:if="${#lists.isEmpty(pendientes)}">No hay pedidos pendientes.</p>
-
-    <div th:each="p : ${pendientes}" class="pedido" th:classappend="${p.estado.name() == 'LISTO'} ? 'pedido--listo'">
-        <div class="pedido__cabecera">
-            <div>
-                <p class="pedido__codigo" th:text="${p.codigoVisible}">P–024</p>
-                <p class="pedido__hora" th:text="|${#temporals.format(p.fechaCreacion, 'HH:mm')} · ${#temporals.format(p.fechaCreacion, 'dd/MM')}|">12:31</p>
+<div class="adm" th:attr="data-ahora=${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd HH:mm:ss')}">
+    <aside th:replace="~{fragments/admin :: lateral('pedidos', ${#lists.size(pendientes)})}"></aside>
+    <div>
+        <header th:replace="~{fragments/admin :: superior}"></header>
+        <main class="principal">
+            <div class="cabecera">
+                <div class="cabecera__textos">
+                    <p class="eyebrow en-vivo">En vivo · se actualiza cada 30 s</p>
+                    <h1>Pedidos</h1>
+                    <p class="tenue">Avanza cada pedido hasta entregarlo. Los clientes pagan al recoger: cobra al entregar.</p>
+                </div>
+                <div class="cabecera__acciones">
+                    <span class="pastilla pastilla--tinta pastilla--grande"
+                          th:text="${#lists.size(pendientes) == 1} ? '1 pendiente' : |${#lists.size(pendientes)} pendientes|">6 pendientes</span>
+                    <span class="pastilla pastilla--grande" style="background:var(--blanco); border:1px solid var(--borde); color:var(--tinta)"
+                          th:text="${#lists.size(cerrados) == 1} ? '1 cerrado hoy' : |${#lists.size(cerrados)} cerrados hoy|">12 cerrados hoy</span>
+                </div>
             </div>
-            <span class="estado" th:classappend="|estado--${p.estado.name()}|" th:text="${p.estado.etiqueta}">Confirmado</span>
-        </div>
-        <ul class="items">
-            <li th:each="i : ${p.items}">
-                <span>
-                    <strong th:text="|${i.cantidad} ×|">1 ×</strong>
-                    <span th:text="${i.nombre}">Latte</span>
-                    <small th:if="${i.detalle}" th:text="|(${i.detalle})|">(16 oz)</small>
-                </span>
-                <span th:text="${fmt.precio(i.subtotal)}">S/ 10</span>
-            </li>
-        </ul>
-        <p class="total"><span>Total a cobrar</span><span th:text="${fmt.precio(p.total)}">S/ 20</span></p>
-        <div class="acciones">
-            <form th:if="${p.estado.siguiente != null}"
-                  th:action="@{/gestion-interna/pedidos/{id}/estado(id=${p.idPedido})}" method="post">
-                <input type="hidden" name="estado" th:value="${p.estado.siguiente.name()}">
-                <button type="submit" class="btn btn--avanzar"
-                        th:text="${p.estado.name() == 'CONFIRMADO'} ? 'Empezar preparación'
-                               : (${p.estado.name() == 'EN_PREPARACION'} ? 'Marcar listo' : 'Entregado y cobrado')">
-                    Avanzar</button>
-            </form>
-            <form th:action="@{/gestion-interna/pedidos/{id}/estado(id=${p.idPedido})}" method="post"
-                  onsubmit="return confirm('¿Cancelar este pedido?');">
-                <input type="hidden" name="estado" value="CANCELADO">
-                <button type="submit" class="btn btn--cancelar">Cancelar</button>
-            </form>
-        </div>
-    </div>
 
-    <p class="seccion-titulo">
-        <span>Cerrados hoy</span>
-        <span th:text="${#lists.size(cerrados)}">0</span>
-    </p>
-    <p class="vacio" th:if="${#lists.isEmpty(cerrados)}">Aún no hay pedidos cerrados hoy.</p>
-    <div th:each="p : ${cerrados}" class="cerrado">
-        <span><strong th:text="${p.codigoVisible}">P–020</strong> · <span th:text="${p.resumen}">Latte</span></span>
-        <span><span th:text="${fmt.precio(p.total)}">S/ 10</span> · <span th:text="${p.estado.etiqueta}">Entregado</span></span>
-    </div>
+            <!-- Sin pendientes -->
+            <section class="card todo-al-dia" th:if="${#lists.isEmpty(pendientes)}">
+                <span class="todo-al-dia__icono"><svg class="i" width="28" height="28" aria-hidden="true"><use href="#i-check"/></svg></span>
+                <h2 class="ventana__titulo">Todo al día</h2>
+                <p class="tenue">No hay pedidos pendientes. Los nuevos aparecerán aquí automáticamente.</p>
+            </section>
 
-    <a th:href="@{/gestion-interna/dashboard}" class="btn-volver">← Volver al dashboard</a>
+            <!-- Tablero de pendientes -->
+            <div class="tablero" th:unless="${#lists.isEmpty(pendientes)}">
+                <section class="columna-pedidos" th:each="est : ${ {'CONFIRMADO', 'EN_PREPARACION', 'LISTO'} }"
+                         th:with="lista=${pendientes.?[estado.name() == '__${est}__']}"
+                         th:attr="aria-label=${est == 'CONFIRMADO'} ? 'Confirmados' : (${est == 'EN_PREPARACION'} ? 'En preparación' : 'Listos para recoger')">
+                    <div class="columna-pedidos__cabecera">
+                        <span class="chip" th:classappend="|chip--${est}|"
+                              th:text="${est == 'CONFIRMADO'} ? 'Confirmado' : (${est == 'EN_PREPARACION'} ? 'En preparación' : 'Listo para recoger')">Confirmado</span>
+                        <span class="columna-pedidos__num" th:text="${#lists.size(lista)}">3</span>
+                    </div>
+                    <p class="columna-pedidos__vacia" th:if="${#lists.isEmpty(lista)}">Sin pedidos aquí.</p>
+
+                    <article class="pedido" th:each="p : ${lista}">
+                        <div class="pedido__cabecera">
+                            <div class="pedido__id">
+                                <p class="pedido__codigo" th:text="${p.codigoVisible}">P–031</p>
+                                <p class="pedido__hora">
+                                    <svg class="i" width="13" height="13" aria-hidden="true"><use href="#i-reloj"/></svg>
+                                    <span th:text="|${#temporals.format(p.fechaCreacion, 'HH:mm')} · ${#temporals.format(p.fechaCreacion, 'dd/MM')}|">10:42 · 17/12</span>
+                                </p>
+                            </div>
+                            <span class="pedido__espera" th:attr="data-creado=${#temporals.format(p.fechaCreacion, 'yyyy-MM-dd HH:mm:ss')}"></span>
+                        </div>
+                        <ul class="pedido__items">
+                            <li class="pedido__item" th:each="i : ${p.items}">
+                                <span class="pedido__cant" th:text="|${i.cantidad} ×|">2 ×</span>
+                                <span class="pedido__producto">
+                                    <span class="pedido__nombre" th:text="${i.nombre}">Capuccino</span>
+                                    <span class="pedido__detalle" th:if="${i.detalle}" th:text="${i.detalle}">16 oz · Avena</span>
+                                </span>
+                                <span class="pedido__subtotal" th:text="${fmt.precio(i.subtotal)}">S/ 21.00</span>
+                            </li>
+                        </ul>
+                        <p class="pedido__total"><span>Total a cobrar</span><strong th:text="${fmt.precio(p.total)}">S/ 26.50</strong></p>
+                        <div class="pedido__acciones">
+                            <form th:if="${p.estado.siguiente != null}" th:action="@{/gestion-interna/pedidos/{id}/estado(id=${p.idPedido})}" method="post">
+                                <input type="hidden" name="estado" th:value="${p.estado.siguiente.name()}">
+                                <button type="submit" class="btn btn--bloque" th:classappend="${est == 'LISTO'} ? 'btn--oscuro' : 'btn--primario'">
+                                    <svg class="i" width="18" height="18" aria-hidden="true"><use th:href="${est == 'LISTO'} ? '#i-check' : '#i-flecha'" href="#i-flecha"/></svg>
+                                    <span th:text="${est == 'CONFIRMADO'} ? 'Pasar a preparación' : (${est == 'EN_PREPARACION'} ? 'Marcar como listo' : 'Entregar y cobrar')">Pasar a preparación</span>
+                                </button>
+                            </form>
+                            <button type="button" class="btn-cancelar-pedido" title="Cancelar pedido"
+                                    th:attr="data-cancelar=${p.idPedido},data-codigo=${p.codigoVisible},aria-label=|Cancelar pedido ${p.codigoVisible}|">
+                                <svg class="i" width="18" height="18" aria-hidden="true"><use href="#i-cerrar"/></svg>
+                            </button>
+                        </div>
+                    </article>
+                </section>
+            </div>
+
+            <!-- Cerrados hoy -->
+            <section class="card" style="gap:12px" aria-labelledby="tituloCerrados">
+                <div class="card__cabecera">
+                    <div class="card__titulos">
+                        <h2 class="card__titulo" id="tituloCerrados">Cerrados hoy
+                            <span class="pastilla" th:text="${#lists.size(cerrados)}">12</span></h2>
+                    </div>
+                </div>
+                <p class="vacio" th:if="${#lists.isEmpty(cerrados)}">Aún no hay pedidos cerrados hoy.</p>
+                <div>
+                    <div class="cerrado" th:each="p : ${cerrados}">
+                        <span class="cerrado__codigo" th:text="${p.codigoVisible}">P–023</span>
+                        <span class="cerrado__hora tenue" th:text="${#temporals.format(p.fechaCreacion, 'HH:mm')}">10:09</span>
+                        <span class="cerrado__resumen" th:text="${p.resumen}" th:title="${p.resumen}">Latte de la casa y Croissant</span>
+                        <span class="cerrado__total" th:text="${fmt.precio(p.total)}">S/ 14.00</span>
+                        <span class="cerrado__estado"><span class="chip" th:classappend="|chip--${p.estado.name()}|" th:text="${p.estado.etiqueta}">Entregado</span></span>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    <nav th:replace="~{fragments/admin :: inferior('pedidos', ${#lists.size(pendientes)})}"></nav>
 </div>
+
+<!-- Confirmar cancelación -->
+<dialog class="ventana ventana--chica" id="ventanaCancelar" aria-labelledby="tituloCancelar">
+    <form class="ventana__cuerpo" id="formCancelar" method="post" style="gap:16px">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input type="hidden" name="estado" value="CANCELADO">
+        <span class="ventana__icono"><svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-cerrar"/></svg></span>
+        <h2 class="ventana__titulo" id="tituloCancelar" style="font-size:20px">¿Cancelar el pedido <span id="codigoCancelar"></span>?</h2>
+        <p class="ventana__texto">El cliente verá el pedido como cancelado. Esta acción no se puede deshacer.</p>
+        <div class="ventana__acciones ventana__acciones--parejas">
+            <button type="button" class="btn btn--secundario" data-cerrar>Volver</button>
+            <button type="submit" class="btn btn--peligro">Sí, cancelar</button>
+        </div>
+    </form>
+</dialog>
+
+<script th:replace="~{fragments/admin :: script}"></script>
+<script th:inline="javascript">
+    const URL_ESTADO = /*[[@{/gestion-interna/pedidos/}]]*/ '/gestion-interna/pedidos/';
+
+    // Minutos desde que llegó cada pedido (con la hora del servidor, así no depende del reloj del equipo)
+    (function () {
+        const leer = t => Date.parse(t.replace(' ', 'T'));
+        const ahora = leer(document.querySelector('.adm').dataset.ahora);
+        document.querySelectorAll('[data-creado]').forEach(el => {
+            const min = Math.max(0, Math.round((ahora - leer(el.dataset.creado)) / 60000));
+            el.textContent = min < 1 ? 'recién' : (min < 60 ? `hace ${min} min` : `hace ${Math.floor(min / 60)} h ${min % 60} min`);
+            el.classList.toggle('pedido__espera--tarde', min >= 15);
+        });
+    })();
+
+    // Cancelar con confirmación
+    (function () {
+        const ventana = document.getElementById('ventanaCancelar');
+        document.querySelectorAll('[data-cancelar]').forEach(b => b.addEventListener('click', () => {
+            document.getElementById('codigoCancelar').textContent = b.dataset.codigo;
+            document.getElementById('formCancelar').action = URL_ESTADO + b.dataset.cancelar + '/estado';
+            ventana.showModal();
+        }));
+        ventana.querySelector('[data-cerrar]').addEventListener('click', () => ventana.close());
+        ventana.addEventListener('click', e => { if (e.target === ventana) ventana.close(); });
+    })();
+
+    // Recarga cada 30 s (si no hay una ventana abierta)
+    setInterval(() => { if (!document.querySelector('dialog[open]')) location.reload(); }, 30000);
+</script>
 </body>
 </html>
