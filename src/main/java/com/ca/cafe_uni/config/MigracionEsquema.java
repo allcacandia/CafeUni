@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
  * así que puede correr en cada arranque, tanto en local como en producción.
  */
 @Component
+@Order(1)
 public class MigracionEsquema implements ApplicationRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(MigracionEsquema.class);
