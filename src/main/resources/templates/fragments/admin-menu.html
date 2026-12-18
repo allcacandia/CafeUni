@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Grupo del menú ya publicado: lista sus platos y permite cambiar cada uno por otro.
+  detalles = DetalleMenu del grupo; opciones = productos que se pueden elegir;
+  tipo = TipoMenu del grupo (con su precio) o null para entradas y postres.
+-->
+<section th:fragment="grupoPublicado(titulo, detalles, opciones, tipo)" class="card">
+    <div class="card__cabecera">
+        <div class="card__titulos">
+            <h2 class="card__titulo" th:text="${titulo}">Menú ejecutivo</h2>
+            <p class="card__sub" th:text="${#lists.size(detalles) == 1} ? '1 plato' : |${#lists.size(detalles)} platos|">2 platos</p>
+        </div>
+        <span class="pastilla" th:if="${tipo != null}"
+              th:text="${tipo.precio != null} ? ${fmt.precio(tipo.precio)} : 'Sin precio'">S/ 15.00</span>
+        <span class="pastilla" th:if="${tipo == null}">Incluido</span>
+    </div>
+    <p class="vacio" th:if="${#lists.isEmpty(detalles)}">Sin platos en este grupo.</p>
+    <div class="plato-fila" th:each="d : ${detalles}">
+        <span th:replace="~{fragments/admin :: foto(${d.producto.imagenUrl}, 'foto--48')}"></span>
+        <span class="plato-fila__nombre" th:text="${d.producto.nombre}">Pollo a la plancha</span>
+        <button type="button" class="cambiar" aria-expanded="false" th:attr="aria-controls=|cambiar-${d.idDetalle}|">
+            Cambiar
+            <svg class="i" width="14" height="14" aria-hidden="true"><use href="#i-chevron-abajo"/></svg>
+        </button>
+        <div class="desplegable" th:id="|cambiar-${d.idDetalle}|">
+            <p class="eyebrow">Cambiar por…</p>
+            <form th:action="@{/gestion-interna/publicarMenu/editarDetalle}" method="post">
+                <input type="hidden" name="idDetalle" th:value="${d.idDetalle}">
+                <button type="submit" name="idProducto" th:each="p : ${opciones}" th:value="${p.idProducto}"
+                        th:attr="aria-current=${p.idProducto == d.producto.idProducto} ? 'true'">
+                    <span th:text="${p.nombre}">Pasta al tomate</span>
+                    <svg th:if="${p.idProducto == d.producto.idProducto}" class="i" width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>
+                </button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<!--
+  Grupo del formulario de publicación: tarjetas con foto para marcar los platos.
+  nombre = parámetro que espera el servidor (ejecutivo, estudiantil, entrada, postre).
+-->
+<section th:fragment="grupoOpciones(titulo, sub, nombre, opciones, requerido)" class="card" style="gap:16px"
+         th:attr="data-grupo=${nombre},data-requerido=${requerido}">
+    <div class="card__cabecera">
+        <div class="card__titulos">
+            <h2 class="card__titulo" th:text="${requerido} ? |${titulo} *| : ${titulo}">Menú ejecutivo *</h2>
+            <p class="card__sub" th:text="${sub}">Platos de fondo · elige uno o más</p>
+        </div>
+        <span class="pastilla" data-contador>0 seleccionados</span>
+    </div>
+    <div class="opciones" th:unless="${#lists.isEmpty(opciones)}">
+        <label class="plato" th:each="p : ${opciones}">
+            <input type="checkbox" th:name="${nombre}" th:value="${p.idProducto}">
+            <span th:replace="~{fragments/admin :: foto(${p.imagenUrl}, '')}"></span>
+            <span class="plato__pie">
+                <span class="plato__nombre" th:text="${p.nombre}">Pollo a la plancha</span>
+                <span class="plato__marca" aria-hidden="true"><svg class="i" width="14" height="14"><use href="#i-check"/></svg></span>
+            </span>
+        </label>
+    </div>
+    <p class="vacio" th:if="${#lists.isEmpty(opciones)}">
+        No hay productos de este tipo. <a style="text-decoration:underline" th:href="@{/gestion-interna/producto}">Créalos en Producto</a>.
+    </p>
+</section>
+
+</body>
+</html>
