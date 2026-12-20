@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 
 @Service
@@ -30,8 +32,14 @@ public class VisitaService {
 
     public void registrar(HttpServletRequest request) {
         // Los datos se leen aquí: el request no se puede usar desde otro hilo
+        String userAgent = request.getHeader("User-Agent");
+        if (esBot(userAgent)) {
+            // Monitores de uptime y buscadores: mantienen el servidor despierto, pero no son visitas
+            logger.debug("Visita ignorada (bot): {}", userAgent);
+            return;
+        }
         String ip = obtenerIp(request);
-        String dispositivo = resolverDispositivo(request.getHeader("User-Agent"));
+        String dispositivo = resolverDispositivo(userAgent);
 
         Visita visita = new Visita();
         visita.setIpUsuario(ip);
@@ -50,6 +58,20 @@ public class VisitaService {
 
     public long contarVisitas() {
         return visitaRepository.count();
+    }
+
+    /** Fragmentos del User-Agent de monitores de uptime, buscadores y clientes HTTP sin navegador. */
+    private static final List<String> MARCAS_BOT = List.of(
+            "uptimerobot", "cron-job.org", "betteruptime", "better stack", "pingdom", "statuscake",
+            "freshping", "hetrixtools", "site24x7", "updown.io", "uptime-kuma", "render",
+            "bot", "spider", "crawler", "monitor", "headlesschrome",
+            "curl/", "wget/", "python-requests", "go-http-client", "okhttp", "java/", "axios/", "node-fetch");
+
+    /** true si el User-Agent es de un bot o monitor. Sin User-Agent se cuenta como visita. */
+    static boolean esBot(String userAgent) {
+        if (userAgent == null || userAgent.isBlank()) return false;
+        String ua = userAgent.toLowerCase(Locale.ROOT);
+        return MARCAS_BOT.stream().anyMatch(ua::contains);
     }
 
     private String obtenerIp(HttpServletRequest request) {
