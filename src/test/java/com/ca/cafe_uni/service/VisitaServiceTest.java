@@ -97,6 +97,27 @@ class VisitaServiceTest {
     }
 
     @Test
+    void registrar_desdeUptimeRobot_noGuardaVisita() {
+        when(request.getHeader("User-Agent"))
+                .thenReturn("Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)");
+
+        visitaService.registrar(request);
+
+        verify(visitaRepository, never()).save(any());
+    }
+
+    @Test
+    void esBot_reconoceMonitoresYBuscadores_yNoNavegadores() {
+        assertTrue(VisitaService.esBot("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
+        assertTrue(VisitaService.esBot("Better Stack Better Uptime Bot Mozilla/5.0"));
+        assertTrue(VisitaService.esBot("curl/8.4.0"));
+        assertTrue(VisitaService.esBot("Go-http-client/1.1"));
+        assertFalse(VisitaService.esBot("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"));
+        assertFalse(VisitaService.esBot("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"));
+        assertFalse(VisitaService.esBot(null));
+    }
+
+    @Test
     void contarVisitas_debeRetornarTotal() {
         // ARRANGE
         when(visitaRepository.count()).thenReturn(42L);
