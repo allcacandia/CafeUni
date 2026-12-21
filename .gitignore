@@ -34,3 +34,6 @@ build/
 
 ### Configuración local con credenciales ###
 /application-local.properties
+
+### macOS ###
+.DS_Store
